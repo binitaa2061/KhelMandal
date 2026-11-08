@@ -1,4 +1,7 @@
+require("dotenv").config();
+
 const express = require("express");
+const connectDB = require("./config/db");
 
 const app = express();
 const PORT = 5000;
@@ -32,6 +35,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: "Internal server error" });
 });
 
-app.listen(PORT, "localhost", () => {
-  console.log(`KhelMandal API running at http://localhost:${PORT}`);
-});
+// Connect to MongoDB first, then start listening
+const startServer = async () => {
+  await connectDB();
+
+  app.listen(PORT, "localhost", () => {
+    console.log(`KhelMandal API running at http://localhost:${PORT}`);
+  });
+};
+
+startServer();
