@@ -1,4 +1,16 @@
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+
+const createToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not defined. Check your backend/.env file.");
+  }
+  return jwt.sign(
+    { id: user._id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+  );
+};
 
 const register = async (req, res, next) => {
   try {
@@ -61,4 +73,37 @@ const register = async (req, res, next) => {
   }
 };
 
-module.exports = { register };
+const login = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+
+    // password has select: false, so we must ask for it explicitly
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+
+    // Same message for "no such user" and "wrong password" so attackers can't tell which emails exist
+    if (!user || !(await user.comparePassword(password))) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const token = createToken(user);
+
+    res.status(200).json({
+      message: "Login successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { register, login };
