@@ -9,6 +9,7 @@ const DEFAULT_BOOKING_MINUTES = 60;
 const MIN_BOOKING_MINUTES = 60;
 const MAX_BOOKING_MINUTES = 240;
 const BOOKING_STEP_MINUTES = 30;
+const MAX_ADVANCE_DAYS = 14;
 
 // Thrown inside the transaction when the requested time is taken
 class SlotTakenError extends Error {}
@@ -37,6 +38,13 @@ const isValidDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+
+// Adds days to a YYYY-MM-DD date and returns a YYYY-MM-DD date
+const addDays = (dateString, days) => {
+  const d = new Date(`${dateString}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 };
 
 const toMinutes = (time) =>
@@ -109,7 +117,7 @@ const createBooking = async (req, res, next) => {
       });
     }
 
-    // No bookings in the past
+       // No bookings in the past, and none beyond the booking window
     const now = getNow();
     if (date < now.date || (date === now.date && startTime <= now.time)) {
       return res
@@ -117,6 +125,13 @@ const createBooking = async (req, res, next) => {
         .json({ message: "You cannot book a time in the past" });
     }
 
+    const lastBookableDate = addDays(now.date, MAX_ADVANCE_DAYS);
+    if (date > lastBookableDate) {
+      return res.status(400).json({
+        message: `Bookings can be made up to ${MAX_ADVANCE_DAYS} days ahead (until ${lastBookableDate})`,
+      });
+    }
+    
     const price =
       Math.round(venue.pricePerHour * (durationMinutes / 60) * 100) / 100;
 
