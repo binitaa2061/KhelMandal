@@ -105,5 +105,14 @@ const login = async (req, res, next) => {
     next(error);
   }
 };
-
-module.exports = { register, login };
+const getMe = (req, res) => {
+  res.status(200).json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+    },
+  });
+};
+module.exports = { register, login, getMe };
