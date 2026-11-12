@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
+const venueRoutes = require("./routes/venueRoutes");
 
 const app = express();
 const PORT = 5000;
@@ -18,6 +19,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 app.use("/api/auth", authRoutes);
+app.use("/api/venues", venueRoutes);
 // 404 handler for unknown routes
 app.use((req, res) => {
   res.status(404).json({
