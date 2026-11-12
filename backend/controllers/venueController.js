@@ -1,4 +1,37 @@
+const mongoose = require("mongoose");
 const Venue = require("../models/Venue");
+
+// Fields an owner may change. owner and status are never editable here.
+const updatableFields = [
+  "name",
+  "description",
+  "address",
+  "pricePerHour",
+  "openingTime",
+  "closingTime",
+];
+
+// Finds a venue and checks that the logged-in user owns it.
+// Sends the error response itself and returns null if something is wrong.
+const findOwnedVenue = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(404).json({ message: "Venue not found" });
+    return null;
+  }
+
+  const venue = await Venue.findById(req.params.id);
+  if (!venue) {
+    res.status(404).json({ message: "Venue not found" });
+    return null;
+  }
+
+  if (!venue.owner.equals(req.user._id)) {
+    res.status(403).json({ message: "You do not own this venue" });
+    return null;
+  }
+
+  return venue;
+};
 
 const createVenue = async (req, res, next) => {
   try {
@@ -69,4 +102,61 @@ const getMyVenues = async (req, res, next) => {
   }
 };
 
-module.exports = { createVenue, getMyVenues };
+const updateVenue = async (req, res, next) => {
+  try {
+    const venue = await findOwnedVenue(req, res);
+    if (!venue) return;
+
+    // Apply only whitelisted fields that were actually sent
+    for (const field of updatableFields) {
+      if (req.body[field] !== undefined) {
+        venue[field] = req.body[field];
+      }
+    }
+
+    const { location } = req.body;
+    if (location !== undefined) {
+      if (typeof location !== "object" || location === null) {
+        return res
+          .status(400)
+          .json({ message: "Location must be an object with lat and lng" });
+      }
+      if (location.lat !== undefined) venue.location.lat = location.lat;
+      if (location.lng !== undefined) venue.location.lng = location.lng;
+    }
+
+    // Check field formats first, then the opening/closing relationship
+    await venue.validate();
+
+    if (venue.closingTime <= venue.openingTime) {
+      return res
+        .status(400)
+        .json({ message: "Closing time must be after opening time" });
+    }
+
+    await venue.save();
+    res.status(200).json({ message: "Venue updated", venue });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      const message = Object.values(error.errors)
+        .map((e) => e.message)
+        .join(", ");
+      return res.status(400).json({ message });
+    }
+    next(error);
+  }
+};
+
+const deleteVenue = async (req, res, next) => {
+  try {
+    const venue = await findOwnedVenue(req, res);
+    if (!venue) return;
+
+    await venue.deleteOne();
+    res.status(200).json({ message: "Venue deleted" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { createVenue, getMyVenues, updateVenue, deleteVenue };
