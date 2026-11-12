@@ -158,5 +158,70 @@ const deleteVenue = async (req, res, next) => {
     next(error);
   }
 };
+// Escape special characters so user input is treated as plain text in a search
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-module.exports = { createVenue, getMyVenues, updateVenue, deleteVenue };
+// GET /api/venues?page=1&limit=10&search=arena  (public, approved venues only)
+const getApprovedVenues = async (req, res, next) => {
+  try {
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
+
+    const filter = { status: "approved" };
+
+    const { search } = req.query;
+    if (search !== undefined) {
+      if (typeof search !== "string") {
+        return res.status(400).json({ message: "Search must be text" });
+      }
+      const term = search.trim().slice(0, 50);
+      if (term) {
+        const pattern = new RegExp(escapeRegex(term), "i");
+        filter.$or = [{ name: pattern }, { address: pattern }];
+      }
+    }
+
+    const [venues, total] = await Promise.all([
+      Venue.find(filter)
+        .select("-owner -__v")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Venue.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      venues,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/venues/:id  (public, approved venues only)
+const getVenueById = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Venue not found" });
+    }
+
+    const venue = await Venue.findOne({
+      _id: req.params.id,
+      status: "approved",
+    }).select("-owner -__v");
+
+    if (!venue) {
+      return res.status(404).json({ message: "Venue not found" });
+    }
+
+    res.status(200).json({ venue });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { createVenue, getMyVenues, updateVenue, deleteVenue, getApprovedVenues, getVenueById };
