@@ -205,5 +205,128 @@ const getMyBookings = async (req, res, next) => {
     next(error);
   }
 };
+// GET /api/venues/:id/availability?date=YYYY-MM-DD  (public)
+const getVenueAvailability = async (req, res, next) => {
+  try {
+    const { date } = req.query;
 
-module.exports = { createBooking, getMyBookings };
+    if (typeof date !== "string" || !isValidDate(date)) {
+      return res.status(400).json({
+        message: "A valid date query parameter (YYYY-MM-DD) is required",
+      });
+    }
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Venue not found" });
+    }
+
+    const venue = await Venue.findOne({
+      _id: req.params.id,
+      status: "approved",
+    }).select("name openingTime closingTime pricePerHour");
+
+    if (!venue) {
+      return res.status(404).json({ message: "Venue not found" });
+    }
+
+    // Only dates players are allowed to book
+    const now = getNow();
+    const lastBookableDate = addDays(now.date, MAX_ADVANCE_DAYS);
+    if (date < now.date || date > lastBookableDate) {
+      return res.status(400).json({
+        message: `Date must be between ${now.date} and ${lastBookableDate}`,
+      });
+    }
+
+    // Public response: times only, never who booked
+    const bookings = await Booking.find({
+      venue: venue._id,
+      date,
+      status: "confirmed",
+    })
+      .select("startTime endTime -_id")
+      .sort({ startTime: 1 });
+
+    // Work out the free ranges between bookings
+    const closing = toMinutes(venue.closingTime);
+    let cursor = toMinutes(venue.openingTime);
+    if (date === now.date) {
+      cursor = Math.max(cursor, toMinutes(now.time)); // today: skip times already past
+    }
+
+    const freeRanges = [];
+    // Gaps shorter than the minimum booking length cannot be booked, so hide them
+    const addFree = (from, to) => {
+      if (to - from >= MIN_BOOKING_MINUTES) {
+        freeRanges.push({ startTime: toTime(from), endTime: toTime(to) });
+      }
+    };
+
+    for (const b of bookings) {
+      const start = toMinutes(b.startTime);
+      const end = toMinutes(b.endTime);
+      if (start > cursor) addFree(cursor, Math.min(start, closing));
+      cursor = Math.max(cursor, end);
+    }
+    if (closing > cursor) addFree(cursor, closing);
+
+    res.status(200).json({
+      venue: {
+        id: venue._id,
+        name: venue.name,
+        openingTime: venue.openingTime,
+        closingTime: venue.closingTime,
+        pricePerHour: venue.pricePerHour,
+      },
+      date,
+      bookedRanges: bookings,
+      freeRanges,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// PATCH /api/bookings/:id/cancel  (the player who made the booking)
+const cancelBooking = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (!booking.player.equals(req.user._id)) {
+      return res.status(403).json({ message: "This is not your booking" });
+    }
+
+    if (booking.status === "cancelled") {
+      return res
+        .status(400)
+        .json({ message: "This booking is already cancelled" });
+    }
+
+    // A booking that has already started cannot be cancelled
+    const now = getNow();
+    if (
+      booking.date < now.date ||
+      (booking.date === now.date && booking.startTime <= now.time)
+    ) {
+      return res.status(400).json({
+        message: "A booking that has already started cannot be cancelled",
+      });
+    }
+
+    booking.status = "cancelled";
+    await booking.save();
+
+    res.status(200).json({ message: "Booking cancelled", booking });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { createBooking, getMyBookings, getVenueAvailability, cancelBooking };
