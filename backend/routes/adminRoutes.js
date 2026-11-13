@@ -3,6 +3,7 @@ const {
   getVenuesForReview,
   updateVenueStatus,
 } = require("../controllers/adminController");
+const { getAllBookings } = require("../controllers/bookingController");
 const { protect, authorize } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -12,5 +13,6 @@ router.use(protect, authorize("admin"));
 
 router.get("/venues", getVenuesForReview);
 router.patch("/venues/:id/status", updateVenueStatus);
+router.get("/bookings", getAllBookings);
 
 module.exports = router;
