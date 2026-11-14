@@ -2,6 +2,8 @@ const express = require("express");
 const {
   getVenuesForReview,
   updateVenueStatus,
+  getUsers,
+  updateUserStatus,
 } = require("../controllers/adminController");
 const { getAllBookings } = require("../controllers/bookingController");
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -14,5 +16,7 @@ router.use(protect, authorize("admin"));
 router.get("/venues", getVenuesForReview);
 router.patch("/venues/:id/status", updateVenueStatus);
 router.get("/bookings", getAllBookings);
+router.get("/users", getUsers);
+router.patch("/users/:id/status", updateUserStatus);
 
 module.exports = router;

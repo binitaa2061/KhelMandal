@@ -41,6 +41,17 @@ const userSchema = new mongoose.Schema(
       enum: ["player", "owner", "admin"],
       default: "player",
     },
+        status: {
+      type: String,
+      enum: ["active", "suspended"],
+      default: "active",
+    },
+    // Filled in only while the account is suspended
+    suspension: {
+      reason: { type: String, maxlength: 300 },
+      suspendedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      suspendedAt: { type: Date },
+    },
   },
   { timestamps: true }
 );

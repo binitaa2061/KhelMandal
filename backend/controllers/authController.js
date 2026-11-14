@@ -162,6 +162,12 @@ const login = async (req, res, next) => {
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
+    if (user.status === "suspended") {
+      return res.status(403).json({
+        message:
+          "This account has been suspended. Please contact the KhelMandal team.",
+      });
+    }
 
     // Known device: log in directly
     if (await isTrustedDevice(user._id, deviceToken)) {
@@ -212,6 +218,12 @@ const verifyDevice = async (req, res, next) => {
     );
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: "Invalid email or password" });
+    }
+     if (user.status === "suspended") {
+      return res.status(403).json({
+        message:
+          "This account has been suspended. Please contact the KhelMandal team.",
+      });
     }
 
     await verifyOtp({ email: user.email, purpose: "new_device", code });

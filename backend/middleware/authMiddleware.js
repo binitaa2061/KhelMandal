@@ -22,6 +22,11 @@ const protect = async (req, res, next) => {
         .status(401)
         .json({ message: "Not authorized, user no longer exists" });
     }
+    if (user.status === "suspended") {
+      return res
+        .status(403)
+        .json({ message: "This account has been suspended" });
+    }
 
     req.user = user;
     next();
