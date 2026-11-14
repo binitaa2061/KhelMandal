@@ -31,15 +31,19 @@ const hashCode = (email, purpose, code) => {
 const generateCode = () =>
   String(crypto.randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, "0");
 
-const deliver = async ({ email, code }) => {
-  const text = `Your KhelMandal verification code is ${code}.\n\nIt expires in ${OTP_EXPIRES_MINUTES} minutes. If you did not request it, you can ignore this email.`;
+const deliver = async ({ email, code, purpose }) => {
+  const isNewDevice = purpose === "new_device";
+  const subject = isNewDevice
+    ? "Your KhelMandal sign-in code"
+    : "Your KhelMandal verification code";
+  const reason = isNewDevice
+    ? "sign in to KhelMandal from a new device"
+    : "create your KhelMandal account";
+
+  const text = `Your KhelMandal verification code is ${code}.\n\nUse it to ${reason}. It expires in ${OTP_EXPIRES_MINUTES} minutes.\n\nNever share this code with anyone. If you did not request it, you can ignore this email.`;
 
   try {
-    await sendEmail({
-      to: email,
-      subject: "Your KhelMandal verification code",
-      text,
-    });
+    await sendEmail({ to: email, subject, text });
   } catch (error) {
     console.error(`Failed to send verification email: ${error.message}`);
     throw new OtpError(
@@ -81,7 +85,7 @@ const issueOtp = async ({ email, purpose }) => {
   }
 
   const code = generateCode();
-  await deliver({ email, code });
+  await deliver({ email, code, purpose });
 
   await Otp.findOneAndUpdate(
     { email, purpose },
