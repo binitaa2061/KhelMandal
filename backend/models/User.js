@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
+const { isValidEmail } = require("../utils/validators");
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -13,6 +15,20 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+      validate: {
+        validator: isValidEmail,
+        message: "Invalid email address",
+      },
+    },
+    // Optional. Stored in international format, e.g. +9779812345678.
+    // Not verified yet, so it is not used for login or codes.
+    phone: {
+      type: String,
+      trim: true,
+      match: [
+        /^\+[1-9]\d{6,14}$/,
+        "Phone number must be in international format, e.g. +9779812345678",
+      ],
     },
     password: {
       type: String,
@@ -28,12 +44,16 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Hash the password before saving, but only if it was set or changed
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
 });
+
 // Compare a plain password with the stored hash
 userSchema.methods.comparePassword = function (plainPassword) {
   return bcrypt.compare(plainPassword, this.password);
 };
+
 module.exports = mongoose.model("User", userSchema);
