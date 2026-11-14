@@ -2,7 +2,16 @@ const rateLimit = require("express-rate-limit");
 
 const tooMany = { message: "Too many requests. Please try again later." };
 
-// Signup routes: they send or check codes
+// Safety net for the whole API, per IP address
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: tooMany,
+});
+
+// Signup and password reset routes: they send or check codes
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -20,4 +29,4 @@ const authLimiter = rateLimit({
   message: tooMany,
 });
 
-module.exports = { otpLimiter, authLimiter };
+module.exports = { apiLimiter, otpLimiter, authLimiter };
