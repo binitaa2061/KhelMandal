@@ -519,4 +519,5 @@ module.exports = {
   cancelBooking,
   getCancellationReasons,
   getVenueAvailability,
+  getNow,
 };

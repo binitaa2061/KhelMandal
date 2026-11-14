@@ -4,6 +4,7 @@ const {
   updateVenueStatus,
   getUsers,
   updateUserStatus,
+  getOverview,
 } = require("../controllers/adminController");
 const { getAllBookings } = require("../controllers/bookingController");
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -18,5 +19,6 @@ router.patch("/venues/:id/status", updateVenueStatus);
 router.get("/bookings", getAllBookings);
 router.get("/users", getUsers);
 router.patch("/users/:id/status", updateUserStatus);
+router.get("/overview", getOverview);
 
 module.exports = router;

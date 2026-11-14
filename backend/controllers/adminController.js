@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const Venue = require("../models/Venue");
 const User = require("../models/User");
+const Booking = require("../models/Booking");
+const { getNow } = require("./bookingController");
 
 const venueStatuses = ["pending", "approved", "rejected"];
 
@@ -196,9 +198,96 @@ const updateUserStatus = async (req, res, next) => {
   }
 };
 
+// Builds { key: count } with a zero for every expected key
+const toCountMap = (rows, keys) => {
+  const map = Object.fromEntries(keys.map((key) => [key, 0]));
+  for (const row of rows) {
+    if (row._id in map) map[row._id] = row.count;
+  }
+  return map;
+};
+
+// Cancellations from before reasons existed have no reason or role recorded
+const toLabelledCounts = (rows) =>
+  rows.map((row) => ({ key: row._id ?? "not_recorded", count: row.count }));
+
+// GET /api/admin/overview
+const getOverview = async (req, res, next) => {
+  try {
+    const today = getNow().date;
+
+    const [
+      usersByRole,
+      suspendedUsers,
+      venuesByStatus,
+      bookingsByStatus,
+      upcomingBookings,
+      confirmedValue,
+      cancellationsByReason,
+      cancellationsByRole,
+    ] = await Promise.all([
+      User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
+      User.countDocuments({ status: "suspended" }),
+      Venue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+      Booking.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+      Booking.countDocuments({ status: "confirmed", date: { $gte: today } }),
+      Booking.aggregate([
+        { $match: { status: "confirmed" } },
+        { $group: { _id: null, total: { $sum: "$price" } } },
+      ]),
+      Booking.aggregate([
+        { $match: { status: "cancelled" } },
+        { $group: { _id: "$cancellation.reason", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Booking.aggregate([
+        { $match: { status: "cancelled" } },
+        { $group: { _id: "$cancellation.cancelledByRole", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+    ]);
+
+    const roleCounts = toCountMap(usersByRole, userRoles);
+    const venueCounts = toCountMap(venuesByStatus, [
+      "pending",
+      "approved",
+      "rejected",
+    ]);
+    const bookingCounts = toCountMap(bookingsByStatus, [
+      "confirmed",
+      "cancelled",
+    ]);
+
+    res.status(200).json({
+      generatedAt: new Date(),
+      users: {
+        total: Object.values(roleCounts).reduce((a, b) => a + b, 0),
+        byRole: roleCounts,
+        suspended: suspendedUsers,
+      },
+      venues: {
+        total: Object.values(venueCounts).reduce((a, b) => a + b, 0),
+        byStatus: venueCounts,
+      },
+      bookings: {
+        total: bookingCounts.confirmed + bookingCounts.cancelled,
+        confirmed: bookingCounts.confirmed,
+        cancelled: bookingCounts.cancelled,
+        upcoming: upcomingBookings,
+        confirmedValue: confirmedValue[0] ? confirmedValue[0].total : 0,
+        cancellationsByReason: toLabelledCounts(cancellationsByReason),
+        cancellationsByRole: toLabelledCounts(cancellationsByRole),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getVenuesForReview,
   updateVenueStatus,
   getUsers,
   updateUserStatus,
+  getOverview,
 };
