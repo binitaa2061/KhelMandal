@@ -36,12 +36,14 @@ const userSchema = new mongoose.Schema(
       minlength: [6, "Password must be at least 6 characters"],
       select: false,
     },
+    // Set whenever the password changes, so older login tokens can be rejected
+    passwordChangedAt: { type: Date },
     role: {
       type: String,
       enum: ["player", "owner", "admin"],
       default: "player",
     },
-        status: {
+    status: {
       type: String,
       enum: ["active", "suspended"],
       default: "active",
@@ -57,9 +59,11 @@ const userSchema = new mongoose.Schema(
 );
 
 // Hash the password before saving, but only if it was set or changed
+// Hash the password before saving, but only if it was set or changed
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
+  if (!this.isNew) this.passwordChangedAt = new Date();
 });
 
 // Compare a plain password with the stored hash

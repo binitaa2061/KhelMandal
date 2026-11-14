@@ -3,7 +3,11 @@ const mongoose = require("mongoose");
 const otpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true },
-    purpose: { type: String, enum: ["signup", "new_device"], required: true },
+    purpose: {
+      type: String,
+      enum: ["signup", "new_device", "password_reset"],
+      required: true,
+    },
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },
     codeExpiresAt: { type: Date, required: true }, // when the code stops working

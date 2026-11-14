@@ -5,6 +5,7 @@ const { issueOtp, verifyOtp, OtpError } = require("../services/otpService");
 const {
   isTrustedDevice,
   trustNewDevice,
+  revokeAllDevices,
 } = require("../services/deviceService");
 
 const createToken = (user) => {
@@ -247,11 +248,109 @@ const verifyDevice = async (req, res, next) => {
 const getMe = (req, res) => {
   res.status(200).json({ user: publicUser(req.user) });
 };
+// POST /api/auth/password/request-reset   body: { email }
+const requestPasswordReset = async (req, res, next) => {
+  try {
+    const parsed = parseEmail(req.body.email);
+    if (parsed.error) {
+      return res.status(400).json({ message: parsed.error, field: "email" });
+    }
+
+    const exists = await User.exists({ email: parsed.value });
+    if (exists) {
+      // Sent in the background, so the response looks the same whether or not
+      // the account exists. Problems (like the 60-second wait) are only logged.
+      issueOtp({ email: parsed.value, purpose: "password_reset" }).catch(
+        (error) => {
+          console.error(`Password reset code not sent: ${error.message}`);
+        }
+      );
+    }
+
+    res.status(200).json({
+      message:
+        "If an account exists for this email, we sent a reset code. It expires in 10 minutes.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// POST /api/auth/password/reset   body: { email, code, newPassword }
+const resetPassword = async (req, res, next) => {
+  try {
+    const { code, newPassword } = req.body;
+    const parsed = parseEmail(req.body.email);
+
+    if (parsed.error) {
+      return res.status(400).json({ message: parsed.error, field: "email" });
+    }
+    if (typeof code !== "string" || !/^\d{6}$/.test(code)) {
+      return res
+        .status(400)
+        .json({ message: "Code must be 6 digits", field: "code" });
+    }
+    if (typeof newPassword !== "string" || !newPassword) {
+      return res
+        .status(400)
+        .json({ message: "New password is required", field: "newPassword" });
+    }
+
+    const user = await User.findOne({ email: parsed.value });
+
+    // Same message as a wrong code, so this doesn't reveal which emails are registered
+    if (!user) {
+      return res.status(400).json({
+        message: "This code is no longer valid. Please request a new one",
+      });
+    }
+
+    // Check the new password first, so a typo doesn't use up the code
+    user.password = newPassword;
+    await user.validate();
+
+    await verifyOtp({ email: user.email, purpose: "password_reset", code });
+
+    await user.save(); // hashes the password and records passwordChangedAt
+
+    // Forget every old device, then trust the one that just proved its email
+    await revokeAllDevices(user._id);
+
+    if (user.status === "suspended") {
+      return res.status(200).json({
+        message:
+          "Password updated, but this account is suspended. Please contact the KhelMandal team.",
+      });
+    }
+
+    const deviceToken = await trustNewDevice(user._id, req.get("user-agent"));
+
+    res.status(200).json({
+      message: "Password updated",
+      token: createToken(user),
+      deviceToken,
+      user: publicUser(user),
+    });
+  } catch (error) {
+    if (error instanceof OtpError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    if (error.name === "ValidationError") {
+      const message = Object.values(error.errors)
+        .map((e) => e.message)
+        .join(", ");
+      return res.status(400).json({ message });
+    }
+    next(error);
+  }
+};
 
 module.exports = {
   requestSignupCode,
   verifySignup,
   login,
   verifyDevice,
+  requestPasswordReset,
+  resetPassword,
   getMe,
 };

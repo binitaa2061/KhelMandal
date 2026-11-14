@@ -58,5 +58,9 @@ const trustNewDevice = async (userId, userAgent) => {
 
   return deviceToken;
 };
+// Forgets every remembered device (used after a password reset)
+const revokeAllDevices = async (userId) => {
+  await TrustedDevice.deleteMany({ user: userId });
+};
 
-module.exports = { isTrustedDevice, trustNewDevice };
+module.exports = { isTrustedDevice, trustNewDevice, revokeAllDevices };

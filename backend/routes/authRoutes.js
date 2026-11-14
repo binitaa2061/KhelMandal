@@ -5,6 +5,8 @@ const {
   login,
   verifyDevice,
   getMe,
+  requestPasswordReset,
+  resetPassword,
 } = require("../controllers/authController");
 const { protect } = require("../middleware/authMiddleware");
 const { otpLimiter, authLimiter } = require("../middleware/rateLimiters");
@@ -16,5 +18,7 @@ router.post("/signup/verify", otpLimiter, verifySignup);
 router.post("/login", authLimiter, login);
 router.post("/login/verify-device", authLimiter, verifyDevice);
 router.get("/me", protect, getMe);
+router.post("/password/request-reset", otpLimiter, requestPasswordReset);
+router.post("/password/reset", otpLimiter, resetPassword);
 
 module.exports = router;

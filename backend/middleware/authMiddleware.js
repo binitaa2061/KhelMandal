@@ -27,6 +27,15 @@ const protect = async (req, res, next) => {
         .status(403)
         .json({ message: "This account has been suspended" });
     }
+        // Tokens issued before the last password change are no longer valid
+    if (
+      user.passwordChangedAt &&
+      decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+    ) {
+      return res
+        .status(401)
+        .json({ message: "Your password was changed. Please log in again" });
+    }
 
     req.user = user;
     next();
