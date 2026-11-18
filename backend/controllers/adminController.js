@@ -46,6 +46,11 @@ const updateVenueStatus = async (req, res, next) => {
     if (!venue) {
       return res.status(404).json({ message: "Venue not found" });
     }
+    if (venue.status === "closed") {
+      return res.status(400).json({
+        message: "This venue was closed by its owner and cannot be reviewed",
+      });
+    }
 
     venue.status = status;
     await venue.save();
@@ -252,6 +257,7 @@ const getOverview = async (req, res, next) => {
       "pending",
       "approved",
       "rejected",
+      "closed"
     ]);
     const bookingCounts = toCountMap(bookingsByStatus, [
       "confirmed",

@@ -4,6 +4,7 @@ const Venue = require("../models/Venue");
 const { CANCELLATION_REASONS } = require("../constants/cancellationReasons");
 
 const APP_TIMEZONE = "Asia/Kathmandu";
+const { getSuspendedOwnerIds } = require("../utils/venueVisibility");
 
 // Booking length rules (in minutes). Change these to adjust the rules.
 const DEFAULT_BOOKING_MINUTES = 60;
@@ -16,6 +17,8 @@ const MAX_ADVANCE_DAYS = 14;
 
 // Thrown inside the transaction when the requested time is taken
 class SlotTakenError extends Error {}
+// Thrown inside the transaction when the venue was closed or hidden meanwhile
+class VenueUnavailableError extends Error {}
 
 // Current date and time in the app's timezone (not the server's)
 const getNow = () => {
@@ -108,7 +111,12 @@ const createBooking = async (req, res, next) => {
     }
 
     // Only approved venues can be booked
-    const venue = await Venue.findOne({ _id: venueId, status: "approved" });
+    const suspendedOwners = await getSuspendedOwnerIds();
+    const venue = await Venue.findOne({
+      _id: venueId,
+      status: "approved",
+      owner: { $nin: suspendedOwners },
+    });
     if (!venue) {
       return res.status(404).json({ message: "Venue not found" });
     }
@@ -146,11 +154,14 @@ const createBooking = async (req, res, next) => {
     await session.withTransaction(async () => {
       // Touch the venue so simultaneous bookings for it conflict.
       // MongoDB makes one transaction retry, and the retry sees the winner's booking.
-      await Venue.updateOne(
-        { _id: venue._id },
+      // Touch the venue so simultaneous bookings for it conflict, and check it is
+      // still open for booking at this exact moment
+      const stillOpen = await Venue.findOneAndUpdate(
+        { _id: venue._id, status: "approved" },
         { $inc: { bookingLock: 1 } },
         { session }
       );
+      if (!stillOpen) throw new VenueUnavailableError();
 
       // Overlap rule: an existing booking starts before the new one ends
       // AND ends after the new one starts
@@ -182,10 +193,8 @@ const createBooking = async (req, res, next) => {
 
     res.status(201).json({ message: "Booking confirmed", booking });
   } catch (error) {
-    if (error instanceof SlotTakenError) {
-      return res.status(409).json({
-        message: "This time overlaps with an existing booking",
-      });
+      if (error instanceof VenueUnavailableError) {
+      return res.status(404).json({ message: "Venue not found" });
     }
     if (error.name === "ValidationError") {
       const message = Object.values(error.errors)
@@ -216,9 +225,12 @@ const getVenueAvailability = async (req, res, next) => {
       return res.status(404).json({ message: "Venue not found" });
     }
 
+    const suspendedOwners = await getSuspendedOwnerIds();
+
     const venue = await Venue.findOne({
       _id: req.params.id,
       status: "approved",
+      owner: { $nin: suspendedOwners },
     }).select("name openingTime closingTime pricePerHour");
 
     if (!venue) {

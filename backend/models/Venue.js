@@ -57,8 +57,14 @@ const venueSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
+      enum: ["pending", "approved", "rejected", "closed"],
       default: "pending",
+    },
+    // Technical field: bumped inside booking transactions so that simultaneous bookings for the same venue cannot both succeed
+    bookingLock: {
+      type: Number,
+      default: 0,
+      select: false,
     },
   },
   { timestamps: true }

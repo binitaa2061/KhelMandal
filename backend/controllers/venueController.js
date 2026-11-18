@@ -1,5 +1,16 @@
 const mongoose = require("mongoose");
 const Venue = require("../models/Venue");
+const Booking = require("../models/Booking");
+const { getNow } = require("./bookingController");
+const { getSuspendedOwnerIds } = require("../utils/venueVisibility");
+
+// Thrown inside the closing transaction when upcoming bookings exist
+class UpcomingBookingsError extends Error {
+  constructor(count) {
+    super("Upcoming bookings exist");
+    this.count = count;
+  }
+}
 
 // Fields an owner may change. owner and status are never editable here.
 const updatableFields = [
@@ -20,7 +31,7 @@ const findOwnedVenue = async (req, res) => {
   }
 
   const venue = await Venue.findById(req.params.id);
-  if (!venue) {
+  if (!venue || venue.status === "closed") {
     res.status(404).json({ message: "Venue not found" });
     return null;
   }
@@ -93,7 +104,10 @@ const createVenue = async (req, res, next) => {
 
 const getMyVenues = async (req, res, next) => {
   try {
-    const venues = await Venue.find({ owner: req.user._id }).sort({
+    const venues = await Venue.find({
+      owner: req.user._id,
+      status: { $ne: "closed" },
+    }).sort({
       createdAt: -1,
     });
     res.status(200).json({ count: venues.length, venues });
@@ -148,14 +162,54 @@ const updateVenue = async (req, res, next) => {
 };
 
 const deleteVenue = async (req, res, next) => {
+  let session;
+
   try {
     const venue = await findOwnedVenue(req, res);
     if (!venue) return;
 
-    await venue.deleteOne();
-    res.status(200).json({ message: "Venue deleted" });
+    const now = getNow();
+    session = await mongoose.startSession();
+
+    await session.withTransaction(async () => {
+      // Same lock that bookings use, so a booking cannot slip in while we close
+      await Venue.updateOne(
+        { _id: venue._id },
+        { $inc: { bookingLock: 1 } },
+        { session }
+      );
+
+      // Upcoming = later date, or later today
+      const upcoming = await Booking.countDocuments({
+        venue: venue._id,
+        status: "confirmed",
+        $or: [
+          { date: { $gt: now.date } },
+          { date: now.date, startTime: { $gt: now.time } },
+        ],
+      }).session(session);
+
+      if (upcoming > 0) throw new UpcomingBookingsError(upcoming);
+
+      // Closed, not erased: past bookings keep their venue details in history
+      await Venue.updateOne(
+        { _id: venue._id },
+        { $set: { status: "closed" } },
+        { session }
+      );
+    });
+
+    res.status(200).json({ message: "Venue closed" });
   } catch (error) {
+    if (error instanceof UpcomingBookingsError) {
+      return res.status(409).json({
+        message: `This venue has ${error.count} upcoming booking(s). Cancel them first, then close the venue.`,
+        upcomingBookings: error.count,
+      });
+    }
     next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 };
 // Escape special characters so user input is treated as plain text in a search
@@ -167,7 +221,8 @@ const getApprovedVenues = async (req, res, next) => {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
 
-    const filter = { status: "approved" };
+    const suspendedOwners = await getSuspendedOwnerIds();
+    const filter = { status: "approved", owner: { $nin: suspendedOwners } };
 
     const { search } = req.query;
     if (search !== undefined) {
@@ -209,11 +264,14 @@ const getVenueById = async (req, res, next) => {
       return res.status(404).json({ message: "Venue not found" });
     }
 
+        const suspendedOwners = await getSuspendedOwnerIds();
+
     const venue = await Venue.findOne({
       _id: req.params.id,
       status: "approved",
+      owner: { $nin: suspendedOwners },
     }).select("-owner -__v");
-
+    
     if (!venue) {
       return res.status(404).json({ message: "Venue not found" });
     }
