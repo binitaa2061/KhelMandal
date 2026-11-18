@@ -1,1 +1,179 @@
 @import "tailwindcss";
+
+/* Dark mode is switched by a "dark" class on <html> (see ThemeToggle) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Brand: pitch green + sunny orange accent ---------- */
+@theme static {
+  --color-brand-50: #ecfdf3;
+  --color-brand-100: #d1fadf;
+  --color-brand-200: #a6f4c5;
+  --color-brand-300: #6ce9a6;
+  --color-brand-400: #32d583;
+  --color-brand-500: #12b76a;
+  --color-brand-600: #039855;
+  --color-brand-700: #027a48;
+  --color-brand-800: #05603a;
+  --color-brand-900: #054f31;
+
+  --color-accent-100: #ffedd5;
+  --color-accent-400: #fb923c;
+  --color-accent-500: #f97316;
+  --color-accent-600: #ea580c;
+  --color-accent-700: #c2410c;
+
+  --font-display: "Lilita One", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+}
+
+/* ---------- Light and dark surfaces ---------- */
+:root {
+  --page: #f3fbf6;
+  --surface: #ffffff;
+  --ink: #0f2a1c;
+  --ink-soft: #4a6656;
+  --line: #d3e9dc;
+}
+
+.dark {
+  --page: #08130d;
+  --surface: #11241a;
+  --ink: #e9f7ef;
+  --ink-soft: #9ab8a6;
+  --line: #22402f;
+}
+
+/* Makes bg-page, bg-surface, text-ink, text-ink-soft and border-line available.
+   They change automatically with the theme, so components rarely need dark: classes. */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background-color: var(--page);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-weight: 600;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+  }
+}
+
+/* ---------- Reusable pieces ---------- */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    padding: 0.65rem 1.4rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s, background-color 0.15s,
+      border-color 0.15s;
+  }
+  .btn:active {
+    transform: translateY(2px);
+  }
+  .btn:focus-visible {
+    outline: 3px solid var(--color-brand-300);
+    outline-offset: 2px;
+  }
+
+  /* Chunky "game button" look: a solid shadow underneath that flattens when pressed */
+  .btn-primary {
+    background: var(--color-brand-500);
+    color: #fff;
+    box-shadow: 0 4px 0 0 var(--color-brand-700);
+  }
+  .btn-primary:hover {
+    background: var(--color-brand-400);
+  }
+  .btn-primary:active {
+    box-shadow: 0 2px 0 0 var(--color-brand-700);
+  }
+
+  .btn-accent {
+    background: var(--color-accent-500);
+    color: #fff;
+    box-shadow: 0 4px 0 0 var(--color-accent-700);
+  }
+  .btn-accent:hover {
+    background: var(--color-accent-400);
+  }
+  .btn-accent:active {
+    box-shadow: 0 2px 0 0 var(--color-accent-700);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink);
+    border: 2px solid var(--line);
+  }
+  .btn-ghost:hover {
+    border-color: var(--color-brand-400);
+    background: var(--surface);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    border-radius: 1.5rem;
+  }
+
+  .hero-bg {
+    background-image: linear-gradient(
+      135deg,
+      var(--color-brand-100),
+      var(--page) 55%
+    );
+  }
+  .dark .hero-bg {
+    background-image: linear-gradient(
+      135deg,
+      var(--color-brand-900),
+      var(--page) 60%
+    );
+  }
+
+  .float {
+    animation: float 6s ease-in-out infinite;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
