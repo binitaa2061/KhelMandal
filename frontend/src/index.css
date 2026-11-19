@@ -3,51 +3,56 @@
 /* Dark mode is switched by a "dark" class on <html> (see ThemeToggle) */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Brand: pitch green + sunny orange accent ---------- */
+/* ---------- Brand colors and fonts: change them here and the whole app follows ---------- */
 @theme static {
-  --color-brand-50: #ecfdf3;
-  --color-brand-100: #d1fadf;
-  --color-brand-200: #a6f4c5;
-  --color-brand-300: #6ce9a6;
-  --color-brand-400: #32d583;
-  --color-brand-500: #12b76a;
-  --color-brand-600: #039855;
-  --color-brand-700: #027a48;
-  --color-brand-800: #05603a;
-  --color-brand-900: #054f31;
+  --color-brand-50: #f1f8ee;
+  --color-brand-100: #dff0d8;
+  --color-brand-200: #c2e2b4;
+  --color-brand-300: #96cd84;
+  --color-brand-400: #62ad57;
+  --color-brand-500: #3a8c46;
+  --color-brand-600: #2b7339;
+  --color-brand-700: #1f5a2d;
+  --color-brand-800: #1a4b2c;
+  --color-brand-900: #123820;
+  --color-brand-950: #0b2415;
 
-  --color-accent-100: #ffedd5;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
-  --color-accent-700: #c2410c;
+  --color-volt-400: #b6e86a;
+  --color-volt-500: #9bd84e;
+  --color-volt-600: #7fc23a;
 
-  --font-display: "Lilita One", "Nunito", system-ui, sans-serif;
-  --font-body: "Nunito", system-ui, sans-serif;
+  --font-display: "Poppins", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
 }
 
 /* ---------- Light and dark surfaces ---------- */
 :root {
-  --page: #f3fbf6;
+  --page: #f6f5ef;
   --surface: #ffffff;
-  --ink: #0f2a1c;
-  --ink-soft: #4a6656;
-  --line: #d3e9dc;
+  --ink: #14261a;
+  --ink-soft: #5d6e62;
+  --line: #e7e5da;
+  --sidebar: #1a4b2c;
+  --card-shadow: 0 1px 2px rgba(16, 40, 24, 0.06),
+    0 8px 24px rgba(16, 40, 24, 0.05);
 }
 
 .dark {
-  --page: #08130d;
-  --surface: #11241a;
-  --ink: #e9f7ef;
-  --ink-soft: #9ab8a6;
-  --line: #22402f;
+  --page: #0c1710;
+  --surface: #13231a;
+  --ink: #e8f2ea;
+  --ink-soft: #9bb2a2;
+  --line: #223a2b;
+  --sidebar: #0a1f14;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
-/* Makes bg-page, bg-surface, text-ink, text-ink-soft and border-line available.
-   They change automatically with the theme, so components rarely need dark: classes. */
+/* Makes bg-page, bg-surface, bg-sidebar, text-ink, text-ink-soft and border-line available.
+   They change with the theme, so components rarely need dark: classes. */
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
@@ -65,16 +70,15 @@
     background-color: var(--page);
     color: var(--ink);
     font-family: var(--font-body);
-    font-weight: 600;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 400;
-    letter-spacing: 0.01em;
-    line-height: 1.1;
+    font-weight: 600;
+    line-height: 1.15;
   }
 }
 
@@ -86,88 +90,96 @@
     justify-content: center;
     gap: 0.5rem;
     border-radius: 9999px;
-    padding: 0.65rem 1.4rem;
-    font-weight: 800;
+    padding: 0.6rem 1.3rem;
+    font-weight: 600;
+    font-size: 0.95rem;
     cursor: pointer;
-    transition: transform 0.1s, box-shadow 0.1s, background-color 0.15s,
-      border-color 0.15s;
+    transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
   }
   .btn:active {
-    transform: translateY(2px);
+    transform: translateY(1px);
   }
   .btn:focus-visible {
     outline: 3px solid var(--color-brand-300);
     outline-offset: 2px;
   }
 
-  /* Chunky "game button" look: a solid shadow underneath that flattens when pressed */
   .btn-primary {
-    background: var(--color-brand-500);
+    background: var(--color-brand-600);
     color: #fff;
-    box-shadow: 0 4px 0 0 var(--color-brand-700);
   }
   .btn-primary:hover {
+    background: var(--color-brand-500);
+  }
+  .dark .btn-primary {
+    background: var(--color-brand-500);
+  }
+  .dark .btn-primary:hover {
     background: var(--color-brand-400);
   }
-  .btn-primary:active {
-    box-shadow: 0 2px 0 0 var(--color-brand-700);
+
+  .btn-volt {
+    background: var(--color-volt-400);
+    color: var(--color-brand-950);
+  }
+  .btn-volt:hover {
+    background: var(--color-volt-500);
   }
 
-  .btn-accent {
-    background: var(--color-accent-500);
-    color: #fff;
-    box-shadow: 0 4px 0 0 var(--color-accent-700);
-  }
-  .btn-accent:hover {
-    background: var(--color-accent-400);
-  }
-  .btn-accent:active {
-    box-shadow: 0 2px 0 0 var(--color-accent-700);
-  }
-
-  .btn-ghost {
+  .btn-outline {
     background: transparent;
     color: var(--ink);
-    border: 2px solid var(--line);
+    border: 1.5px solid var(--line);
   }
-  .btn-ghost:hover {
+  .btn-outline:hover {
     border-color: var(--color-brand-400);
-    background: var(--surface);
+    background: var(--color-brand-50);
+  }
+  .dark .btn-outline:hover {
+    background: var(--color-brand-900);
   }
 
   .card {
     background: var(--surface);
-    border: 2px solid var(--line);
-    border-radius: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: var(--card-shadow);
   }
 
-  .hero-bg {
-    background-image: linear-gradient(
-      135deg,
-      var(--color-brand-100),
-      var(--page) 55%
-    );
+  /* Status pills */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
-  .dark .hero-bg {
-    background-image: linear-gradient(
-      135deg,
-      var(--color-brand-900),
-      var(--page) 60%
-    );
+  .pill-confirmed,
+  .pill-completed {
+    background: #dff3d6;
+    color: #25682f;
   }
-
-  .float {
-    animation: float 6s ease-in-out infinite;
+  .pill-pending {
+    background: #fdf0cf;
+    color: #8a5a0b;
   }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(2deg);
+  .pill-cancelled {
+    background: #fde3e3;
+    color: #b42323;
   }
-  50% {
-    transform: translateY(-8px) rotate(2deg);
+  .dark .pill-confirmed,
+  .dark .pill-completed {
+    background: #1c3a26;
+    color: #8fe09b;
+  }
+  .dark .pill-pending {
+    background: #3a2f12;
+    color: #f1c76a;
+  }
+  .dark .pill-cancelled {
+    background: #3d1b1b;
+    color: #f19a9a;
   }
 }
 

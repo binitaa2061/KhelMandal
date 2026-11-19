@@ -29,7 +29,7 @@ function ApiStatus() {
 
   return (
     <div
-      className="inline-flex items-center gap-2 rounded-full border-2 border-line px-3 py-1 text-xs text-ink-soft"
+      className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-ink-soft"
       role="status"
     >
       <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
@@ -40,17 +40,17 @@ function ApiStatus() {
 
 function Footer() {
   return (
-    <footer className="border-t-2 border-line bg-surface">
+    <footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 sm:flex-row sm:items-center">
         <div>
-          <Logo />
+          <Logo size={36} className="text-brand-700 dark:text-brand-200" />
           <p className="mt-2 text-sm text-ink-soft">
-            Find a pitch. Pick a time. Play.
+            Find a turf. Pick a time. Play.
           </p>
         </div>
         <ApiStatus />
       </div>
-      <p className="border-t-2 border-line py-4 text-center text-xs text-ink-soft">
+      <p className="border-t border-line py-4 text-center text-xs text-ink-soft">
         © {new Date().getFullYear()} KhelMandal · A student portfolio project
       </p>
     </footer>

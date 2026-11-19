@@ -1,19 +1,37 @@
 import { Link } from "react-router";
+import logoMark from "../assets/logo-mark.png";
 
-function Logo() {
+// The PNG is used as a mask, so the logo takes the colour of the surrounding text:
+// white in the sidebar, dark green on light pages. The PNG needs a transparent background.
+export function LogoMark({ size = 40, className = "" }) {
+  const mask = `url(${logoMark}) center / contain no-repeat`;
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block shrink-0 ${className}`}
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: "currentColor",
+        WebkitMask: mask,
+        mask,
+      }}
+    />
+  );
+}
+
+function Logo({ stacked = false, size = 44, className = "" }) {
   return (
     <Link
       to="/"
-      className="inline-flex items-center gap-2"
       aria-label="KhelMandal home"
+      className={`inline-flex items-center ${
+        stacked ? "flex-col gap-2" : "gap-2.5"
+      } ${className}`}
     >
-      <span
-        className="grid h-9 w-9 place-items-center rounded-full bg-brand-500 text-lg shadow-[0_3px_0_0_var(--color-brand-700)]"
-        aria-hidden="true"
-      >
-        ⚽
-      </span>
-      <span className="font-display text-2xl text-brand-700 dark:text-brand-300">
+      <LogoMark size={size} />
+      <span className="font-display text-xl font-semibold tracking-tight">
         KhelMandal
       </span>
     </Link>
