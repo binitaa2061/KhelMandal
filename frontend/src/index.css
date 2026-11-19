@@ -3,17 +3,17 @@
 /* Dark mode is switched by a "dark" class on <html> (see ThemeToggle) */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Brand colors and fonts: change them here and the whole app follows ---------- */
+/* ---------- Colors and font: change them here and the whole app follows ---------- */
 @theme static {
   --color-brand-50: #f1f8ee;
   --color-brand-100: #dff0d8;
   --color-brand-200: #c2e2b4;
   --color-brand-300: #96cd84;
   --color-brand-400: #62ad57;
-  --color-brand-500: #3a8c46;
+  --color-brand-500: #3c9b4a;
   --color-brand-600: #2b7339;
   --color-brand-700: #1f5a2d;
-  --color-brand-800: #1a4b2c;
+  --color-brand-800: #1b4a2c;
   --color-brand-900: #123820;
   --color-brand-950: #0b2415;
 
@@ -22,19 +22,18 @@
   --color-volt-600: #7fc23a;
 
   --font-display: "Poppins", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --font-body: "Poppins", system-ui, sans-serif;
 }
 
-/* ---------- Light and dark surfaces ---------- */
 :root {
-  --page: #f6f5ef;
+  --page: #f7f5ee;
   --surface: #ffffff;
-  --ink: #14261a;
-  --ink-soft: #5d6e62;
-  --line: #e7e5da;
-  --sidebar: #1a4b2c;
-  --card-shadow: 0 1px 2px rgba(16, 40, 24, 0.06),
-    0 8px 24px rgba(16, 40, 24, 0.05);
+  --ink: #14281a;
+  --ink-soft: #66756a;
+  --line: #e8e5d8;
+  --sidebar: #1b4a2c;
+  --card-shadow: 0 1px 2px rgba(20, 40, 26, 0.05),
+    0 6px 18px rgba(20, 40, 26, 0.04);
 }
 
 .dark {
@@ -47,8 +46,7 @@
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
-/* Makes bg-page, bg-surface, bg-sidebar, text-ink, text-ink-soft and border-line available.
-   They change with the theme, so components rarely need dark: classes. */
+/* Makes bg-page, bg-surface, bg-sidebar, text-ink, text-ink-soft and border-line available */
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -78,11 +76,10 @@
   h3 {
     font-family: var(--font-display);
     font-weight: 600;
-    line-height: 1.15;
+    line-height: 1.2;
   }
 }
 
-/* ---------- Reusable pieces ---------- */
 @layer components {
   .btn {
     display: inline-flex;
@@ -90,9 +87,9 @@
     justify-content: center;
     gap: 0.5rem;
     border-radius: 9999px;
-    padding: 0.6rem 1.3rem;
+    padding: 0.55rem 1.25rem;
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     cursor: pointer;
     transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
   }
@@ -102,6 +99,10 @@
   .btn:focus-visible {
     outline: 3px solid var(--color-brand-300);
     outline-offset: 2px;
+  }
+  /* Slightly squarer corners, like the "View Details" buttons in the design */
+  .btn-square {
+    border-radius: 0.65rem;
   }
 
   .btn-primary {
@@ -146,7 +147,6 @@
     box-shadow: var(--card-shadow);
   }
 
-  /* Status pills */
   .pill {
     display: inline-flex;
     align-items: center;
@@ -188,4 +188,21 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- Logo: the artwork is white on a dark background ---------- */
+/* On a dark surface: the dark background is pushed to black, then disappears. */
+.logo-on-dark {
+  filter: contrast(1.8);
+  mix-blend-mode: lighten;
+}
+
+/* On a light surface: the artwork turns dark and the background becomes white, then disappears. */
+.logo-auto {
+  filter: contrast(1.8) invert(1);
+  mix-blend-mode: multiply;
+}
+.dark .logo-auto {
+  filter: contrast(1.8);
+  mix-blend-mode: lighten;
 }

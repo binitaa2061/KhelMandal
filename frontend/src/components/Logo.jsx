@@ -1,27 +1,22 @@
 import { Link } from "react-router";
 import logoMark from "../assets/logo-mark.png";
 
-// The PNG is used as a mask, so the logo takes the colour of the surrounding text:
-// white in the sidebar, dark green on light pages. The PNG needs a transparent background.
+// The artwork is white on a dark background. The CSS classes in index.css hide that
+// background with blend modes, so the PNG does not need any editing.
 export function LogoMark({ size = 40, className = "" }) {
-  const mask = `url(${logoMark}) center / contain no-repeat`;
-
   return (
-    <span
+    <img
+      src={logoMark}
+      alt=""
       aria-hidden="true"
-      className={`inline-block shrink-0 ${className}`}
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: "currentColor",
-        WebkitMask: mask,
-        mask,
-      }}
+      className={`logo-on-dark shrink-0 object-contain ${className}`}
+      style={{ width: size, height: size }}
     />
   );
 }
 
-function Logo({ stacked = false, size = 44, className = "" }) {
+// onDark: use it on dark surfaces such as the sidebar
+function Logo({ stacked = false, size = 44, onDark = false, className = "" }) {
   return (
     <Link
       to="/"
@@ -30,7 +25,13 @@ function Logo({ stacked = false, size = 44, className = "" }) {
         stacked ? "flex-col gap-2" : "gap-2.5"
       } ${className}`}
     >
-      <LogoMark size={size} />
+      <img
+        src={logoMark}
+        alt=""
+        aria-hidden="true"
+        className={`${onDark ? "logo-on-dark" : "logo-auto"} shrink-0 object-contain`}
+        style={{ width: size, height: size }}
+      />
       <span className="font-display text-xl font-semibold tracking-tight">
         KhelMandal
       </span>

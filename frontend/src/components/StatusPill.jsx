@@ -13,7 +13,15 @@ const labels = {
 };
 
 function StatusPill({ status }) {
-  return <span className={`pill ${styles[status]}`}>{labels[status]}</span>;
+  return (
+    <span className={`pill ${styles[status]}`}>
+      <span
+        className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current"
+        aria-hidden="true"
+      />
+      {labels[status]}
+    </span>
+  );
 }
 
 export default StatusPill;
