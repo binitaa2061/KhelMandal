@@ -32,29 +32,19 @@ const menus = {
   ],
 };
 
-// Bottom-left card. Its picture is a separate file (src/assets/photos/sidebar-avatar.*),
-// so changing the real profile picture later does not affect it.
-function SidebarProfile({ role }) {
+// Decorative picture in the bottom-left corner (src/assets/photos/sidebar-avatar.*).
+// It is a separate file from the profile picture, so each can be changed on its own.
+function SidebarArt() {
   const picture = photo("sidebar-avatar");
-
-  // Sample text. The real name will come from the logged-in user later.
-  const name = role === "owner" ? "Futsal Owner" : "Biraj";
-  const label = role === "owner" ? "Turf Owner" : "Player";
+  if (!picture) return null;
 
   return (
-    <div className="m-3 flex items-center gap-3 rounded-xl bg-white/10 p-3">
-      <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-600">
-        {picture ? (
-          <img src={picture} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <User size={22} aria-hidden="true" />
-        )}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{name}</p>
-        <p className="truncate text-xs text-white/70">{label}</p>
-      </div>
-    </div>
+    <img
+      src={picture}
+      alt=""
+      aria-hidden="true"
+      className="sidebar-art pointer-events-none absolute bottom-0 left-0 w-44 select-none"
+    />
   );
 }
 
@@ -88,7 +78,7 @@ function Sidebar({ role, open, onClose }) {
           <Logo stacked size={60} onDark />
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Main">
+        <nav className="relative z-10 flex-1 space-y-1 px-3 py-2" aria-label="Main">
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} onClick={onClose} className={linkClass}>
               <Icon size={19} aria-hidden="true" />
@@ -104,7 +94,7 @@ function Sidebar({ role, open, onClose }) {
           </button>
         </nav>
 
-        <SidebarProfile role={role} />
+        <SidebarArt />
       </aside>
     </>
   );
