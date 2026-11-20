@@ -206,12 +206,3 @@
   filter: contrast(1.8);
   mix-blend-mode: lighten;
 }
-
-/* ---------- Decorative picture at the bottom of the sidebar ---------- */
-/* "lighten" lets the sidebar color show through the dark parts of the picture, and the
-   soft fade removes any hard edge, so only the lighter silhouette is visible. */
-.sidebar-art {
-  mix-blend-mode: lighten;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 100%);
-  mask-image: radial-gradient(ellipse at center, #000 50%, transparent 100%);
-}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Logo from "./Logo";
 import { photo } from "../lib/photos";
+import { useKeyedArt } from "../lib/useKeyedArt";
 
 const menus = {
   player: [
@@ -35,15 +36,15 @@ const menus = {
 // Decorative picture in the bottom-left corner (src/assets/photos/sidebar-avatar.*).
 // It is a separate file from the profile picture, so each can be changed on its own.
 function SidebarArt() {
-  const picture = photo("sidebar-avatar");
-  if (!picture) return null;
+  const art = useKeyedArt(photo("sidebar-avatar"));
+  if (!art) return null;
 
   return (
     <img
-      src={picture}
+      src={art}
       alt=""
       aria-hidden="true"
-      className="sidebar-art pointer-events-none absolute bottom-0 left-0 w-44 select-none"
+      className="pointer-events-none absolute bottom-0 left-0 w-64 select-none opacity-70"
     />
   );
 }
