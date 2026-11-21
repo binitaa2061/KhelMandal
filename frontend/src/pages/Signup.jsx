@@ -5,6 +5,8 @@ import { useAuth, homePathFor } from "../context/AuthContext";
 import AuthCard, { Field, FormError } from "../components/AuthCard";
 import CountryPhoneInput, { ALL_COUNTRIES } from "../components/CountryPhoneInput";
 import PasswordInput from "../components/PasswordInput";
+import PasswordStrength from "../components/PasswordStrength";
+import { passwordProblem } from "../lib/passwordRules";
 import CodeInput from "../components/CodeInput";
 import useCountdown from "../lib/useCountdown";
 
@@ -42,7 +44,8 @@ export default function Signup() {
     const next = {};
     if (!name.trim()) next.name = "Please enter your name";
     if (!cleanEmail) next.email = "Please enter your email";
-    if (!password) next.password = "Please choose a password";
+    const problem = passwordProblem(password, { email: cleanEmail, name });
+    if (problem) next.password = problem;
     else if (password !== confirm) next.confirm = "Passwords do not match";
     const p = readPhone();
     if (p.error) next.phone = p.error;
@@ -79,7 +82,7 @@ export default function Signup() {
       navigate(homePathFor(user.role), { replace: true });
     } catch (err) {
       // A problem with the details (not the code) sends the person back to fix them.
-      if (err.field === "email" || err.field === "phone" || (!err.field && err.status === 400 && !/code/i.test(err.message))) {
+      if (err.field === "email" || err.field === "phone" || err.field === "password" || (!err.field && err.status === 400 && !/code/i.test(err.message))) {
         setStep("details");
         setErrors({ [err.field || "form"]: err.message });
       } else {
@@ -160,6 +163,7 @@ export default function Signup() {
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
           <PasswordInput id="password" autoComplete="new-password" value={password} onChange={setPassword} />
+          <PasswordStrength password={password} />
         </Field>
         <Field label="Confirm password" htmlFor="confirm" error={errors.confirm}>
           <PasswordInput id="confirm" autoComplete="new-password" value={confirm} onChange={setConfirm} />

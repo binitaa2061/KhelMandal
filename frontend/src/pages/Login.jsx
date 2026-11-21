@@ -117,6 +117,9 @@ export default function Login() {
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
           <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-sm text-(--ink-soft) underline">Forgot password?</Link>
+            </div>
         </Field>
         <FormError>{errors.form}</FormError>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>

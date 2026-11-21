@@ -54,15 +54,31 @@ export function AuthProvider({ children }) {
     return finishLogin(payload.email, data);
   }, [finishLogin]);
 
+  const requestPasswordReset = useCallback(
+    (email) => authRequest("/auth/password/request-reset", { body: { email } }),
+    []
+  );
+
+  // Returns { user } when logged in afterwards, or { message } (e.g. suspended account).
+  const resetPassword = useCallback(async (email, code, newPassword) => {
+    const { data } = await authRequest("/auth/password/reset", { body: { email, code, newPassword } });
+    if (data.token) return { user: finishLogin(email, data) };
+    return { message: data.message };
+  }, [finishLogin]);
+
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, ready, login, verifyDevice, requestSignupCode, completeSignup, logout }),
-    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, logout]
+    () => ({
+      user, ready, login, verifyDevice, requestSignupCode, completeSignup,
+      requestPasswordReset, resetPassword, logout,
+    }),
+    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, requestPasswordReset, resetPassword, logout]
   );
+  
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
