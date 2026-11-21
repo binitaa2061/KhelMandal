@@ -7,6 +7,7 @@ const {
   trustNewDevice,
   revokeAllDevices,
 } = require("../services/deviceService");
+const { checkPassword } = require("../utils/passwordRules");
 
 const createToken = (user) => {
   if (!process.env.JWT_SECRET) {
@@ -83,7 +84,12 @@ const verifySignup = async (req, res, next) => {
         .status(400)
         .json({ message: "Name and password are required" });
     }
-
+    const passwordCheck = checkPassword(password, { email: email.value, name });
+    if (passwordCheck.error) {
+      return res
+        .status(400)
+        .json({ message: passwordCheck.error, field: "password" });
+    }
     // Only players and owners can self-register. Admins are never created here.
     const allowedRoles = ["player", "owner"];
     if (role !== undefined && !allowedRoles.includes(role)) {
@@ -294,6 +300,12 @@ const resetPassword = async (req, res, next) => {
       return res
         .status(400)
         .json({ message: "New password is required", field: "newPassword" });
+    }
+    const passwordCheck = checkPassword(newPassword, { email: parsed.value });
+    if (passwordCheck.error) {
+      return res
+        .status(400)
+        .json({ message: passwordCheck.error, field: "newPassword" });
     }
 
     const user = await User.findOne({ email: parsed.value });
