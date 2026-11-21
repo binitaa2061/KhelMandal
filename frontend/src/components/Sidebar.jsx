@@ -75,11 +75,11 @@ function Sidebar({ role, open, onClose }) {
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex justify-center px-4 pb-5 pt-6 text-white">
+        <div className="flex shrink-0 justify-center px-4 pb-5 pt-6 text-white">
           <Logo stacked size={60} onDark />
         </div>
 
-        <nav className="relative z-10 flex-1 space-y-1 px-3 py-2" aria-label="Main">
+        <nav className="relative z-10 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-2" aria-label="Main">
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} onClick={onClose} className={linkClass}>
               <Icon size={19} aria-hidden="true" />

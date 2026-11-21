@@ -3,7 +3,6 @@ import {
   CalendarDays,
   Compass,
   LogIn,
-  Search,
   Settings,
   Store,
   User,
@@ -19,6 +18,10 @@ import PlayerDashboard from "./pages/player/PlayerDashboard";
 import BookingHistory from "./pages/player/BookingHistory";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import EarningAnalytics from "./pages/owner/EarningAnalytics";
+import VenuesPublic from "./pages/VenuesPublic";
+import VenueDetail from "./pages/VenueDetail";
+import About from "./pages/About";
+import ExploreTurfs from "./pages/player/ExploreTurfs";
 
 function App() {
   return (
@@ -34,10 +37,13 @@ function App() {
           path="signup"
           element={<ComingSoon icon={UserPlus} title="Sign up" text="The signup screen is coming in the next steps." />}
         />
-        <Route
-          path="venues"
-          element={<ComingSoon icon={Search} title="Explore Turfs" text="Turf search is coming in the next steps." />}
-        />
+        <Route path="venues" 
+        element={<VenuesPublic />} />
+        <Route path="venues/:id" 
+        element={<VenueDetail backTo="/venues" />} />
+        <Route path="about" 
+        element={<About />} />
+        
         <Route
           path="*"
           element={<ComingSoon icon={Compass} title="Page not found" text="That page does not exist." />}
@@ -48,10 +54,12 @@ function App() {
       <Route path="player" element={<DashboardLayout role="player" />}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<PlayerDashboard />} />
-        <Route
-          path="turfs"
-          element={<DashboardPlaceholder icon={Search} title="Explore Turfs" text="Turf search and booking are coming soon." />}
-        />
+        
+        <Route path="turfs" 
+        element={<ExploreTurfs />} />
+        <Route path="turfs/:id" 
+        element={<VenueDetail backTo="/player/turfs" />} />
+        
         <Route
           path="bookings"
           element={<DashboardPlaceholder icon={CalendarDays} title="My Bookings" text="Your bookings will appear here." />}

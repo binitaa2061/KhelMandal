@@ -7,6 +7,7 @@ import ThemeToggle from "./ThemeToggle";
 const links = [
   { to: "/", label: "Home", end: true },
   { to: "/venues", label: "Explore Turfs" },
+  { to: "/about", label: "About" },
 ];
 
 function Navbar() {
@@ -101,6 +102,7 @@ function Navbar() {
             >
               Sign up
             </Link>
+            
           </div>
         </div>
       )}
