@@ -1,4 +1,4 @@
-import { NavLink } from "react-router";
+import { NavLink, useNavigate } from "react-router";
 import {
   CalendarDays,
   History,
@@ -13,6 +13,7 @@ import {
 import Logo from "./Logo";
 import { photo } from "../lib/photos";
 import { useKeyedArt } from "../lib/useKeyedArt";
+import { useAuth } from "../context/AuthContext";
 
 const menus = {
   player: [
@@ -51,6 +52,12 @@ function SidebarArt() {
 
 function Sidebar({ role, open, onClose }) {
   const items = menus[role] || [];
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 rounded-xl px-4 py-2.5 text-[15px] font-medium transition ${
@@ -89,6 +96,7 @@ function Sidebar({ role, open, onClose }) {
           <button
             type="button"
             className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-[15px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+            onClick={handleLogout}
           >
             <LogOut size={19} aria-hidden="true" />
             Logout
