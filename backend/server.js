@@ -11,6 +11,9 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const { apiLimiter } = require("./middleware/rateLimiters");
 
 const app = express();
+app.use(cors({
+  origin: "http://localhost:5173"
+}));
 const PORT = process.env.PORT || 5000;
 
 // Websites allowed to call this API from a browser (comma-separated in .env)

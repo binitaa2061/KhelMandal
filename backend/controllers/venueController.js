@@ -215,7 +215,27 @@ const deleteVenue = async (req, res, next) => {
 // Escape special characters so user input is treated as plain text in a search
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// GET /api/venues?page=1&limit=10&search=arena  (public, approved venues only)
+const toRad = (d) => (d * Math.PI) / 180;
+// Straight-line distance between two points on Earth, in km (haversine formula)
+const distanceKm = (lat1, lng1, lat2, lng2) => {
+  const a =
+    Math.sin(toRad(lat2 - lat1) / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+// Reads an optional number from the query string. Returns undefined if absent, NaN if invalid.
+const queryNumber = (value) => {
+  if (value === undefined || value === "") return undefined;
+  if (typeof value !== "string" || value.trim() === "") return NaN;
+  return Number(value);
+};
+
+const VENUE_SORTS = ["newest", "nearest", "price_low", "price_high"];
+const MAX_NEARBY_CANDIDATES = 500;
+
+// GET /api/venues?search=&maxPrice=&lat=&lng=&radiusKm=&sort=&page=&limit=
+// (public, approved venues only)
 const getApprovedVenues = async (req, res, next) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -236,21 +256,96 @@ const getApprovedVenues = async (req, res, next) => {
       }
     }
 
-    const [venues, total] = await Promise.all([
-      Venue.find(filter)
-        .select("-owner -__v")
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit),
-      Venue.countDocuments(filter),
-    ]);
+    const maxPrice = queryNumber(req.query.maxPrice);
+    if (maxPrice !== undefined) {
+      if (Number.isNaN(maxPrice) || maxPrice < 0) {
+        return res.status(400).json({ message: "maxPrice must be a number, 0 or more" });
+      }
+      filter.pricePerHour = { $lte: maxPrice };
+    }
 
+    const lat = queryNumber(req.query.lat);
+    const lng = queryNumber(req.query.lng);
+    const hasCoords = lat !== undefined || lng !== undefined;
+    if (hasCoords) {
+      if (lat === undefined || lng === undefined) {
+        return res.status(400).json({ message: "Send both lat and lng together" });
+      }
+      if (Number.isNaN(lat) || lat < -90 || lat > 90) {
+        return res.status(400).json({ message: "lat must be between -90 and 90" });
+      }
+      if (Number.isNaN(lng) || lng < -180 || lng > 180) {
+        return res.status(400).json({ message: "lng must be between -180 and 180" });
+      }
+    }
+
+    let radiusKm = queryNumber(req.query.radiusKm);
+    if (radiusKm !== undefined) {
+      if (!hasCoords) {
+        return res.status(400).json({ message: "radiusKm needs lat and lng" });
+      }
+      if (Number.isNaN(radiusKm) || radiusKm < 1 || radiusKm > 200) {
+        return res.status(400).json({ message: "radiusKm must be between 1 and 200" });
+      }
+    } else {
+      radiusKm = 10;
+    }
+
+    let sort = req.query.sort;
+    if (sort === undefined || sort === "") {
+      sort = hasCoords ? "nearest" : "newest";
+    } else if (!VENUE_SORTS.includes(sort)) {
+      return res.status(400).json({ message: `sort must be one of: ${VENUE_SORTS.join(", ")}` });
+    }
+    if (sort === "nearest" && !hasCoords) {
+      return res.status(400).json({ message: "Sorting by nearest needs lat and lng" });
+    }
+
+    const dbSort = {
+      newest: { createdAt: -1 },
+      nearest: { createdAt: -1 },
+      price_low: { pricePerHour: 1, createdAt: -1 },
+      price_high: { pricePerHour: -1, createdAt: -1 },
+    }[sort];
+
+    // No location: let the database sort and page for us.
+    if (!hasCoords) {
+      const [venues, total] = await Promise.all([
+        Venue.find(filter)
+          .select("-owner -__v")
+          .sort(dbSort)
+          .skip((page - 1) * limit)
+          .limit(limit),
+        Venue.countDocuments(filter),
+      ]);
+      return res.status(200).json({
+        page, limit, total, totalPages: Math.ceil(total / limit), venues,
+      });
+    }
+
+    // With location: work out each venue's distance, keep those inside the radius.
+    const candidates = await Venue.find(filter)
+      .select("-owner -__v")
+      .sort(dbSort)
+      .limit(MAX_NEARBY_CANDIDATES)
+      .lean();
+
+    const nearby = candidates
+      .map((v) => ({
+        ...v,
+        distanceKm: Math.round(distanceKm(lat, lng, v.location.lat, v.location.lng) * 10) / 10,
+      }))
+      .filter((v) => v.distanceKm <= radiusKm);
+
+    if (sort === "nearest") nearby.sort((a, b) => a.distanceKm - b.distanceKm);
+
+    const total = nearby.length;
     res.status(200).json({
       page,
       limit,
       total,
       totalPages: Math.ceil(total / limit),
-      venues,
+      venues: nearby.slice((page - 1) * limit, page * limit),
     });
   } catch (error) {
     next(error);
