@@ -5,6 +5,7 @@ import AuthCard, { Field, FormError } from "../components/AuthCard";
 import PasswordInput from "../components/PasswordInput";
 import CodeInput from "../components/CodeInput";
 import useCountdown from "../lib/useCountdown";
+import { maskEmail } from "../lib/emailRules";
 
 export default function Login() {
   const { user, login, verifyDevice } = useAuth();
@@ -12,14 +13,16 @@ export default function Login() {
   const location = useLocation();
 
   const [step, setStep] = useState("password"); // password | code
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [codeEmail, setCodeEmail] = useState("");
   const [code, setCode] = useState("");
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [wait, startWait] = useCountdown();
 
-  const cleanEmail = email.trim().toLowerCase();
+  const cleanId = identifier.trim().toLowerCase();
 
   // Already logged in? Go to the right dashboard.
   if (user && !busy) return <Navigate to={homePathFor(user.role)} replace />;
@@ -34,15 +37,16 @@ export default function Login() {
   async function submitPassword(e) {
     e?.preventDefault();
     const next = {};
-    if (!cleanEmail) next.email = "Please enter your email";
-    if (!password) next.password = "Please enter your password";
+    if (!cleanId) next.identifier = "Username is required.";
+    if (!password) next.password = "Password is required.";
     if (Object.keys(next).length) return setErrors(next);
 
     setBusy(true);
     setErrors({});
     try {
-      const result = await login(cleanEmail, password);
+      const result = await login(cleanId, password, remember);
       if (result.needsCode) {
+        setCodeEmail(result.email || "");
         setStep("code");
         setCode("");
         startWait(60);
@@ -62,7 +66,7 @@ export default function Login() {
     setBusy(true);
     setErrors({});
     try {
-      finish(await verifyDevice(cleanEmail, password, code));
+      finish(await verifyDevice(cleanId, password, code, remember));
     } catch (err) {
       setErrors({ [err.field || "code"]: err.message });
     } finally {
@@ -74,7 +78,7 @@ export default function Login() {
     setBusy(true);
     setErrors({});
     try {
-      await login(cleanEmail, password); // asks the server to email a fresh code
+      await login(cleanId, password, remember); // asks the server to email a fresh code
       startWait(60);
     } catch (err) {
       setErrors({ code: err.message });
@@ -89,7 +93,11 @@ export default function Login() {
 
   if (step === "code") {
     return (
-      <AuthCard title="Verify this device" subtitle={`This looks like a new device. We emailed a 6-digit code to ${cleanEmail}.`} footer={footer}>
+      <AuthCard
+        title="Verify this device"
+        subtitle={`This looks like a new device. We emailed a 6-digit code to ${codeEmail ? maskEmail(codeEmail) : "your email"}.`}
+        footer={footer}
+      >
         <form onSubmit={submitCode} className="space-y-4" noValidate>
           <Field label="Verification code" htmlFor="code" error={errors.code}>
             <CodeInput value={code} onChange={setCode} />
@@ -112,15 +120,22 @@ export default function Login() {
   return (
     <AuthCard title="Welcome back" subtitle="Log in to find and book turfs." footer={footer}>
       <form onSubmit={submitPassword} className="space-y-4" noValidate>
-        <Field label="Email" htmlFor="email" error={errors.email}>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Username" htmlFor="identifier" error={errors.identifier}>
+          <input id="identifier" className="field" autoComplete="username" autoCapitalize="none" spellCheck={false}
+            value={identifier} onChange={(e) => { setIdentifier(e.target.value); setErrors((x) => ({ ...x, identifier: undefined })); }} />
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
-          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
-            <div className="text-right">
-              <Link to="/forgot-password" className="text-sm text-(--ink-soft) underline">Forgot password?</Link>
-            </div>
+          <PasswordInput id="password" autoComplete="current-password" value={password}
+            onChange={(v) => { setPassword(v); setErrors((x) => ({ ...x, password: undefined })); }} />
         </Field>
+        <div className="flex items-center justify-between text-sm">
+          <label className="flex cursor-pointer items-center gap-2 text-(--ink)">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 accent-(--sidebar)" />
+            Remember me
+          </label>
+          <Link to="/forgot-password" className="text-(--ink-soft) underline">Forgot password?</Link>
+        </div>
         <FormError>{errors.form}</FormError>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
       </form>

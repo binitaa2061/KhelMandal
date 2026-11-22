@@ -6,9 +6,13 @@ import AuthCard, { Field, FormError } from "../components/AuthCard";
 import CountryPhoneInput, { ALL_COUNTRIES } from "../components/CountryPhoneInput";
 import PasswordInput from "../components/PasswordInput";
 import PasswordStrength from "../components/PasswordStrength";
-import { passwordProblem } from "../lib/passwordRules";
 import CodeInput from "../components/CodeInput";
 import useCountdown from "../lib/useCountdown";
+import useUsernameCheck from "../lib/useUsernameCheck";
+import { passwordProblem } from "../lib/passwordRules";
+import { nameProblem } from "../lib/nameRules";
+import { emailProblem } from "../lib/emailRules";
+import { usernameProblem } from "../lib/usernameRules";
 
 export default function Signup() {
   const { requestSignupCode, completeSignup } = useAuth();
@@ -17,16 +21,40 @@ export default function Signup() {
   const [step, setStep] = useState("details"); // details | code
   const [role, setRole] = useState("player");
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState({ country: "NP", national: "" });
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
   const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
   const [busy, setBusy] = useState(false);
   const [wait, startWait] = useCountdown();
+  const usernameCheck = useUsernameCheck(username);
 
   const cleanEmail = email.trim().toLowerCase();
+  const cleanUsername = username.trim().toLowerCase();
+
+  // Messages shown under a box while typing (or after leaving an empty box).
+  const live = {
+    name: name || touched.name ? nameProblem(name) : "",
+    username: username || touched.username ? usernameProblem(username) : "",
+    email: email || touched.email ? emailProblem(email) : "",
+  };
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+  const edit = (key, setter) => (value) => {
+    setter(value);
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  let usernameError = errors.username || live.username;
+  let usernameHint = "";
+  if (!usernameError && cleanUsername) {
+    if (usernameCheck.available === false) usernameError = "This username is already taken.";
+    else if (usernameCheck.available === true) usernameHint = "Username is available.";
+    else if (usernameCheck.checking) usernameHint = "Checking…";
+  }
 
   // Phone is optional. Returns { value } (E.164 like +97798...), or { error }.
   function readPhone() {
@@ -41,10 +69,16 @@ export default function Signup() {
 
   async function sendCode(e) {
     e?.preventDefault();
+    setTouched({ name: true, username: true, email: true });
     const next = {};
-    if (!name.trim()) next.name = "Please enter your name";
-    if (!cleanEmail) next.email = "Please enter your email";
-    const problem = passwordProblem(password, { email: cleanEmail, name });
+    const nameMsg = nameProblem(name);
+    if (nameMsg) next.name = nameMsg;
+    const usernameMsg = usernameProblem(username);
+    if (usernameMsg) next.username = usernameMsg;
+    else if (usernameCheck.available === false) next.username = "This username is already taken.";
+    const emailMsg = emailProblem(cleanEmail);
+    if (emailMsg) next.email = emailMsg;
+    const problem = passwordProblem(password, { email: cleanEmail, name, username: cleanUsername });
     if (problem) next.password = problem;
     else if (password !== confirm) next.confirm = "Passwords do not match";
     const p = readPhone();
@@ -75,6 +109,7 @@ export default function Signup() {
         email: cleanEmail,
         code,
         name: name.trim(),
+        username: cleanUsername,
         password,
         role,
         phone: readPhone().value,
@@ -82,7 +117,8 @@ export default function Signup() {
       navigate(homePathFor(user.role), { replace: true });
     } catch (err) {
       // A problem with the details (not the code) sends the person back to fix them.
-      if (err.field === "email" || err.field === "phone" || err.field === "password" || (!err.field && err.status === 400 && !/code/i.test(err.message))) {
+      if (["email", "phone", "password", "name", "username"].includes(err.field) ||
+          (!err.field && err.status === 400 && !/code/i.test(err.message))) {
         setStep("details");
         setErrors({ [err.field || "form"]: err.message });
       } else {
@@ -152,11 +188,18 @@ export default function Signup() {
           ))}
         </div>
 
-        <Field label="Full name" htmlFor="name" error={errors.name}>
-          <input id="name" className="field" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label="Full name" htmlFor="name" error={errors.name || live.name}>
+          <input id="name" className="field" autoComplete="name" value={name}
+            onChange={(e) => edit("name", setName)(e.target.value)} onBlur={() => touch("name")} />
         </Field>
-        <Field label="Email" htmlFor="email" error={errors.email}>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Username" htmlFor="username" error={usernameError} hint={usernameHint}>
+          <input id="username" className="field" autoComplete="username" autoCapitalize="none" spellCheck={false}
+            placeholder="e.g. bini_01" value={username}
+            onChange={(e) => edit("username", setUsername)(e.target.value)} onBlur={() => touch("username")} />
+        </Field>
+        <Field label="Email" htmlFor="email" error={errors.email || live.email}>
+          <input id="email" className="field" type="email" autoComplete="email" value={email}
+            onChange={(e) => edit("email", setEmail)(e.target.value)} onBlur={() => touch("email")} />
         </Field>
         <Field label="Phone (optional)" htmlFor="phone" error={errors.phone}>
           <CountryPhoneInput country={phone.country} national={phone.national} onChange={setPhone} />

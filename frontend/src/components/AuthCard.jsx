@@ -13,12 +13,17 @@ export default function AuthCard({ title, subtitle, children, footer }) {
   );
 }
 
-export function Field({ label, htmlFor, error, children }) {
+// error = red message, hint = neutral message (used for "username is available")
+export function Field({ label, htmlFor, error, hint, children }) {
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="text-sm font-medium text-(--ink)">{label}</label>
       {children}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p className="text-sm text-red-600">{error}</p>
+      ) : hint ? (
+        <p className="text-sm text-(--ink-soft)">{hint}</p>
+      ) : null}
     </div>
   );
 }

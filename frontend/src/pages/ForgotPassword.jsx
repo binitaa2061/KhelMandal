@@ -7,14 +7,17 @@ import PasswordStrength from "../components/PasswordStrength";
 import CodeInput from "../components/CodeInput";
 import useCountdown from "../lib/useCountdown";
 import { passwordProblem } from "../lib/passwordRules";
+import { emailProblem } from "../lib/emailRules";
 
+// Three steps: 1) email  2) emailed code  3) new password (only after the code is accepted)
 export default function ForgotPassword() {
-  const { requestPasswordReset, resetPassword } = useAuth();
+  const { requestPasswordReset, verifyResetCode, resetPassword } = useAuth();
   const navigate = useNavigate();
 
-  const [step, setStep] = useState("email"); // email | reset | done
+  const [step, setStep] = useState("email"); // email | code | password | done
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState({});
@@ -27,12 +30,14 @@ export default function ForgotPassword() {
 
   async function sendCode(e) {
     e?.preventDefault();
-    if (!cleanEmail) return setErrors({ email: "Please enter your email" });
+    const problem = emailProblem(cleanEmail);
+    if (problem) return setErrors({ email: problem });
     setBusy(true);
     setErrors({});
     try {
       await requestPasswordReset(cleanEmail);
-      setStep("reset");
+      setStep("code");
+      setCode("");
       startWait(60);
     } catch (err) {
       setErrors({ [err.field || "form"]: err.message });
@@ -41,10 +46,24 @@ export default function ForgotPassword() {
     }
   }
 
-  async function submitReset(e) {
+  async function submitCode(e) {
+    e.preventDefault();
+    if (code.length !== 6) return setErrors({ code: "Enter the 6-digit code from your email" });
+    setBusy(true);
+    setErrors({});
+    try {
+      setResetToken(await verifyResetCode(cleanEmail, code));
+      setStep("password");
+    } catch (err) {
+      setErrors({ code: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitPassword(e) {
     e.preventDefault();
     const next = {};
-    if (code.length !== 6) next.code = "Enter the 6-digit code from your email";
     const problem = passwordProblem(password, { email: cleanEmail });
     if (problem) next.newPassword = problem;
     else if (password !== confirm) next.confirm = "Passwords do not match";
@@ -53,12 +72,19 @@ export default function ForgotPassword() {
     setBusy(true);
     setErrors({});
     try {
-      const result = await resetPassword(cleanEmail, code, password);
+      const result = await resetPassword(cleanEmail, resetToken, password);
       if (result.user) navigate(homePathFor(result.user.role), { replace: true });
       else { setDoneMessage(result.message); setStep("done"); }
     } catch (err) {
-      const field = err.field === "newPassword" ? "newPassword" : err.field === "code" || !err.field ? "code" : "form";
-      setErrors({ [field]: err.message });
+      if (err.field === "resetToken" || err.status === 401) {
+        // The 10-minute window ended: start over from the code step.
+        setResetToken("");
+        setStep("code");
+        setCode("");
+        setErrors({ code: err.message });
+      } else {
+        setErrors({ [err.field || "form"]: err.message });
+      }
     } finally {
       setBusy(false);
     }
@@ -85,17 +111,10 @@ export default function ForgotPassword() {
     );
   }
 
-  if (step === "reset") {
+  if (step === "password") {
     return (
-      <AuthCard
-        title="Choose a new password"
-        subtitle={`If an account exists for ${cleanEmail}, we sent a 6-digit code. It expires in 10 minutes.`}
-        footer={footer}
-      >
-        <form onSubmit={submitReset} className="space-y-4" noValidate>
-          <Field label="Verification code" htmlFor="code" error={errors.code}>
-            <CodeInput value={code} onChange={setCode} />
-          </Field>
+      <AuthCard title="Choose a new password" subtitle="Your code was accepted. Set a strong new password." footer={footer}>
+        <form onSubmit={submitPassword} className="space-y-4" noValidate>
           <Field label="New password" htmlFor="password" error={errors.newPassword}>
             <PasswordInput id="password" autoComplete="new-password" value={password} onChange={setPassword} />
             <PasswordStrength password={password} />
@@ -105,6 +124,23 @@ export default function ForgotPassword() {
           </Field>
           <FormError>{errors.form}</FormError>
           <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Update password"}</button>
+        </form>
+      </AuthCard>
+    );
+  }
+
+  if (step === "code") {
+    return (
+      <AuthCard
+        title="Enter the code"
+        subtitle={`If an account exists for ${cleanEmail}, we sent a 6-digit code. It expires in 10 minutes.`}
+        footer={footer}
+      >
+        <form onSubmit={submitCode} className="space-y-4" noValidate>
+          <Field label="Verification code" htmlFor="code" error={errors.code}>
+            <CodeInput value={code} onChange={setCode} />
+          </Field>
+          <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Checking…" : "Verify code"}</button>
         </form>
         <div className="flex items-center justify-between text-sm">
           <button type="button" className="text-(--ink-soft) underline" onClick={() => { setStep("email"); setErrors({}); }}>
@@ -119,13 +155,13 @@ export default function ForgotPassword() {
   }
 
   return (
-    <AuthCard title="Forgot your password?" subtitle="Enter your email and we will send you a code to set a new one." footer={footer}>
+    <AuthCard title="Forgot your password?" subtitle="Enter your email and we will send you a code." footer={footer}>
       <form onSubmit={sendCode} className="space-y-4" noValidate>
-        <Field label="Email" htmlFor="email" error={errors.email}>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Email" htmlFor="email" error={errors.email || (email ? emailProblem(email) : "")}>
+          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />
         </Field>
         <FormError>{errors.form}</FormError>
-        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Send reset code"}</button>
+        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Send code"}</button>
       </form>
     </AuthCard>
   );

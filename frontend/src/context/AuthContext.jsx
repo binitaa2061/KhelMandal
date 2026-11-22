@@ -23,25 +23,36 @@ export function AuthProvider({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  const finishLogin = useCallback((email, data) => {
-    setToken(data.token);
-    if (data.deviceToken) saveDeviceToken(email, data.deviceToken);
+  // Saves the login. The trusted-device token is stored under the username AND the email,
+  // so logging in either way is recognised on this browser.
+  const finishLogin = useCallback((identifier, data, remember, deviceToken) => {
+    setToken(data.token, remember);
+    const device = data.deviceToken || deviceToken;
+    if (device) {
+      new Set([identifier, data.user.email, data.user.username].filter(Boolean)).forEach((key) =>
+        saveDeviceToken(key, device)
+      );
+    }
     setUser(data.user);
     return data.user;
   }, []);
 
-  // Step 1 of login. Returns { needsCode: true } on a new device, otherwise { user }.
-  const login = useCallback(async (email, password) => {
+  // Step 1 of login (identifier = username, or email for older accounts).
+  // Returns { needsCode: true, email } on a new device, otherwise { user }.
+  const login = useCallback(async (identifier, password, remember) => {
+    const deviceToken = getDeviceToken(identifier);
     const { status, data } = await authRequest("/auth/login", {
-      body: { email, password, deviceToken: getDeviceToken(email) },
+      body: { identifier, password, deviceToken, rememberMe: remember },
     });
-    if (status === 202) return { needsCode: true };
-    return { user: finishLogin(email, data) };
+    if (status === 202) return { needsCode: true, email: data.email };
+    return { user: finishLogin(identifier, data, remember, deviceToken) };
   }, [finishLogin]);
 
-  const verifyDevice = useCallback(async (email, password, code) => {
-    const { data } = await authRequest("/auth/login/verify-device", { body: { email, password, code } });
-    return finishLogin(email, data);
+  const verifyDevice = useCallback(async (identifier, password, code, remember) => {
+    const { data } = await authRequest("/auth/login/verify-device", {
+      body: { identifier, password, code, rememberMe: remember },
+    });
+    return finishLogin(identifier, data, remember);
   }, [finishLogin]);
 
   const requestSignupCode = useCallback(
@@ -51,7 +62,7 @@ export function AuthProvider({ children }) {
 
   const completeSignup = useCallback(async (payload) => {
     const { data } = await authRequest("/auth/signup/verify", { body: payload });
-    return finishLogin(payload.email, data);
+    return finishLogin(payload.email, data, true);
   }, [finishLogin]);
 
   const requestPasswordReset = useCallback(
@@ -59,10 +70,16 @@ export function AuthProvider({ children }) {
     []
   );
 
-  // Returns { user } when logged in afterwards, or { message } (e.g. suspended account).
-  const resetPassword = useCallback(async (email, code, newPassword) => {
-    const { data } = await authRequest("/auth/password/reset", { body: { email, code, newPassword } });
-    if (data.token) return { user: finishLogin(email, data) };
+  // Step 2 of "forgot password": returns a short-lived resetToken if the code is right.
+  const verifyResetCode = useCallback(async (email, code) => {
+    const { data } = await authRequest("/auth/password/verify-code", { body: { email, code } });
+    return data.resetToken;
+  }, []);
+
+  // Step 3: returns { user } when logged in afterwards, or { message } (e.g. suspended account).
+  const resetPassword = useCallback(async (email, resetToken, newPassword) => {
+    const { data } = await authRequest("/auth/password/reset", { body: { resetToken, newPassword } });
+    if (data.token) return { user: finishLogin(email, data, true) };
     return { message: data.message };
   }, [finishLogin]);
 
@@ -74,11 +91,10 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user, ready, login, verifyDevice, requestSignupCode, completeSignup,
-      requestPasswordReset, resetPassword, logout,
+      requestPasswordReset, verifyResetCode, resetPassword, logout,
     }),
-    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, requestPasswordReset, resetPassword, logout]
+    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, requestPasswordReset, verifyResetCode, resetPassword, logout]
   );
-  
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

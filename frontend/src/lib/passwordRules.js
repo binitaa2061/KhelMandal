@@ -24,7 +24,7 @@ export function passwordChecks(pw) {
 }
 
 // Returns a message saying what is wrong, or "" if the password is fine.
-export function passwordProblem(pw, { email = "", name = "" } = {}) {
+export function passwordProblem(pw, { email = "", name = "", username = "" } = {}) {
   if (!pw) return "Please choose a password";
   if (pw.length > 72) return "Password is too long (72 characters at most)";
   const missing = passwordChecks(pw).filter((c) => !c.ok);
@@ -33,10 +33,10 @@ export function passwordProblem(pw, { email = "", name = "" } = {}) {
   if (COMMON.has(lower) || COMMON_WORDS.has(lower.replace(/[^a-z]/g, ""))) {
     return "This password is too common. Please choose another";
   }
-  const parts = [email.split("@")[0], ...name.split(/\s+/)]
+    const parts = [email.split("@")[0], username, ...name.split(/\s+/)]
     .map((p) => p.toLowerCase())
     .filter((p) => p.length >= 3);
-  if (parts.some((p) => lower.includes(p))) return "Password must not contain your name or email";
+  if (parts.some((p) => lower.includes(p))) return "Password must not contain your name, username or email";
   return "";
 }
 
