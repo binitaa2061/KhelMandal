@@ -9,6 +9,19 @@ const userSchema = new mongoose.Schema(
       required: [true, "Name is required"],
       trim: true,
     },
+        // Unique and lower case. Used to log in. "sparse" lets older accounts that
+    // have no username yet exist without clashing.
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      match: [
+        /^[a-z][a-z0-9_]{2,19}$/,
+        "Username must be 3-20 characters: letters, numbers and underscores, starting with a letter",
+      ],
+    },
     email: {
       type: String,
       required: [true, "Email is required"],
