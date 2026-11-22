@@ -8,7 +8,9 @@ const {
   requestPasswordReset,
   resetPassword,
   verifyResetCode,
-  checkUsername
+  checkUsername,
+  googleAuth,
+  completeGoogleSignup
 } = require("../controllers/authController");
 const { protect } = require("../middleware/authMiddleware");
 const { otpLimiter, authLimiter } = require("../middleware/rateLimiters");
@@ -24,5 +26,7 @@ router.get("/me", protect, getMe);
 router.post("/password/request-reset", otpLimiter, requestPasswordReset);
 router.post("/password/verify-code", otpLimiter, verifyResetCode);
 router.post("/password/reset", otpLimiter, resetPassword);
+router.post("/google", authLimiter, googleAuth);
+router.post("/google/complete", authLimiter, completeGoogleSignup);
 
 module.exports = router;

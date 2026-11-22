@@ -10,6 +10,7 @@ const {
 const { checkPassword } = require("../utils/passwordRules");
 const { parseName } = require("../utils/nameRules");
 const { parseUsername } = require("../utils/usernameRules");
+const { OAuth2Client } = require("google-auth-library");
 
 // rememberMe: true = 30 days, false = 1 day, not given = JWT_EXPIRES_IN (default 7 days)
 const createToken = (user, rememberMe) => {
@@ -315,6 +316,211 @@ const verifyDevice = async (req, res, next) => {
   }
 };
 
+// Sign in with Google. The website sends the "credential" Google gives it; the server
+// checks it with Google, so nobody can pretend to be a Google user.
+let googleClient;
+const getGoogleClient = () => {
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    throw new Error("GOOGLE_CLIENT_ID is not defined. Check your backend/.env file.");
+  }
+  if (!googleClient) googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  return googleClient;
+};
+
+// Signed with its own secret, so it can never be used as a login token.
+const googleProfileSecret = () => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not defined. Check your backend/.env file.");
+  }
+  return `${process.env.JWT_SECRET}:google-profile`;
+};
+
+const GOOGLE_FAILED_MESSAGE = "Google sign-in failed. Please try again.";
+
+// Returns { profile: { googleId, email, name } } or { error }.
+const readGoogleProfile = async (credential) => {
+  if (typeof credential !== "string" || !credential) {
+    return { error: GOOGLE_FAILED_MESSAGE };
+  }
+  const client = getGoogleClient(); // config problems should show up as a server error
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.sub || !payload.email) {
+      return { error: GOOGLE_FAILED_MESSAGE };
+    }
+    if (payload.email_verified !== true) {
+      return { error: "Your Google email address is not verified." };
+    }
+    return {
+      profile: {
+        googleId: payload.sub,
+        email: payload.email.toLowerCase(),
+        name: payload.name || "",
+      },
+    };
+  } catch {
+    return { error: GOOGLE_FAILED_MESSAGE };
+  }
+};
+
+// POST /api/auth/google   body: { credential, rememberMe? }
+// Existing account -> logged in (200). New person -> 202 with a profileToken, and the
+// website asks for a username and role before the account is created.
+const googleAuth = async (req, res, next) => {
+  try {
+    const { credential, rememberMe } = req.body;
+    const result = await readGoogleProfile(credential);
+    if (result.error) {
+      return res.status(401).json({ message: result.error });
+    }
+    const { googleId, email, name } = result.profile;
+
+    const user =
+      (await User.findOne({ googleId })) || (await User.findOne({ email }));
+
+    if (!user) {
+      const profileToken = jwt.sign(
+        { purpose: "google_signup", googleId, email, name },
+        googleProfileSecret(),
+        { expiresIn: "15m" }
+      );
+      return res.status(202).json({
+        needsProfile: true,
+        profileToken,
+        email,
+        name,
+      });
+    }
+
+    if (user.googleId && user.googleId !== googleId) {
+      return res.status(401).json({ message: GOOGLE_FAILED_MESSAGE });
+    }
+    if (user.status === "suspended") {
+      return res.status(403).json({
+        message:
+          "This account has been suspended. Please contact the KhelMandal team.",
+      });
+    }
+
+    // Google has verified this email, so an older account with the same email is linked
+    if (!user.googleId) {
+      user.googleId = googleId;
+      await user.save();
+    }
+
+    const deviceToken = await trustNewDevice(user._id, req.get("user-agent"));
+
+    res.status(200).json({
+      message: "Login successful",
+      token: createToken(user, rememberMe === true),
+      deviceToken,
+      user: publicUser(user),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// POST /api/auth/google/complete
+// body: { profileToken, name, username, role?, phone?, rememberMe? }
+const completeGoogleSignup = async (req, res, next) => {
+  try {
+    const { profileToken, role, rememberMe } = req.body;
+
+    let payload;
+    try {
+      payload = jwt.verify(String(profileToken), googleProfileSecret());
+    } catch {
+      return res.status(401).json({
+        message: "This sign-up session has expired. Please start again",
+        field: "profileToken",
+      });
+    }
+    if (payload.purpose !== "google_signup") {
+      return res.status(401).json({
+        message: "This sign-up session has expired. Please start again",
+        field: "profileToken",
+      });
+    }
+
+    const parsedName = parseName(req.body.name);
+    if (parsedName.error) {
+      return res.status(400).json({ message: parsedName.error, field: "name" });
+    }
+    const parsedUsername = parseUsername(req.body.username);
+    if (parsedUsername.error) {
+      return res
+        .status(400)
+        .json({ message: parsedUsername.error, field: "username" });
+    }
+
+    const allowedRoles = ["player", "owner"];
+    if (role !== undefined && !allowedRoles.includes(role)) {
+      return res
+        .status(400)
+        .json({ message: "Role must be either 'player' or 'owner'" });
+    }
+
+    const phone = parsePhone(req.body.phone);
+    if (phone.error) {
+      return res.status(400).json({ message: phone.error, field: "phone" });
+    }
+
+    if (await User.exists({ username: parsedUsername.value })) {
+      return res.status(409).json({
+        message: "This username is already taken",
+        field: "username",
+      });
+    }
+    if (await User.exists({ email: payload.email })) {
+      return res.status(409).json({
+        message: "An account with this email already exists. Please log in",
+      });
+    }
+
+    const user = new User({
+      name: parsedName.value,
+      username: parsedUsername.value,
+      email: payload.email,
+      googleId: payload.googleId,
+      phone: phone.value,
+      role: role || "player",
+    });
+    await user.save();
+
+    const deviceToken = await trustNewDevice(user._id, req.get("user-agent"));
+
+    res.status(201).json({
+      message: "Account created",
+      token: createToken(user, rememberMe === true),
+      deviceToken,
+      user: publicUser(user),
+    });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      const message = Object.values(error.errors)
+        .map((e) => e.message)
+        .join(", ");
+      return res.status(400).json({ message });
+    }
+    if (error.code === 11000) {
+      const duplicate = error.keyPattern && error.keyPattern.username ? "username" : "email";
+      return res.status(409).json({
+        message:
+          duplicate === "username"
+            ? "This username is already taken"
+            : "An account with this email already exists. Please log in",
+        field: duplicate,
+      });
+    }
+    next(error);
+  }
+};
+
 const getMe = (req, res) => {
   res.status(200).json({ user: publicUser(req.user) });
 };
@@ -490,4 +696,6 @@ module.exports = {
   getMe,
   verifyResetCode,
   checkUsername,
+  googleAuth,
+  completeGoogleSignup,
 };

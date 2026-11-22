@@ -45,12 +45,19 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
+        required: [
+        function () {
+          return !this.googleId;
+        },
+        "Password is required",
+      ],
       minlength: [6, "Password must be at least 6 characters"],
       select: false,
     },
     // Set whenever the password changes, so older login tokens can be rejected
     passwordChangedAt: { type: Date },
+    // Set when the person signs in with Google (they may have no password)
+    googleId: { type: String, unique: true, sparse: true },
     role: {
       type: String,
       enum: ["player", "owner", "admin"],
@@ -81,6 +88,7 @@ userSchema.pre("save", async function () {
 
 // Compare a plain password with the stored hash
 userSchema.methods.comparePassword = function (plainPassword) {
+  if (!this.password) return Promise.resolve(false); // Google-only account
   return bcrypt.compare(plainPassword, this.password);
 };
 
