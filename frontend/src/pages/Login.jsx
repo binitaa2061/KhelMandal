@@ -4,11 +4,13 @@ import { useAuth, homePathFor } from "../context/AuthContext";
 import AuthCard, { Field, FormError } from "../components/AuthCard";
 import PasswordInput from "../components/PasswordInput";
 import CodeInput from "../components/CodeInput";
+import GoogleButton from "../components/GoogleButton";
+import OrDivider from "../components/OrDivider";
 import useCountdown from "../lib/useCountdown";
 import { maskEmail } from "../lib/emailRules";
 
 export default function Login() {
-  const { user, login, verifyDevice } = useAuth();
+  const { user, login, verifyDevice, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -55,6 +57,25 @@ export default function Login() {
       }
     } catch (err) {
       setErrors({ [err.field || "form"]: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGoogle(credential) {
+    setBusy(true);
+    setErrors({});
+    try {
+      const result = await loginWithGoogle(credential, remember);
+      if (result.needsProfile) {
+        navigate("/signup/google", {
+          state: { profileToken: result.profileToken, email: result.email, name: result.name, remember },
+        });
+      } else {
+        finish(result.user);
+      }
+    } catch (err) {
+      setErrors({ form: err.message });
     } finally {
       setBusy(false);
     }
@@ -139,6 +160,8 @@ export default function Login() {
         <FormError>{errors.form}</FormError>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
       </form>
+    <OrDivider />
+    <GoogleButton onCredential={handleGoogle} />
     </AuthCard>
   );
 }

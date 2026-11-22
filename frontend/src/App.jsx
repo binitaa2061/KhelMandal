@@ -18,6 +18,7 @@ import BookingHistory from "./pages/player/BookingHistory";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import EarningAnalytics from "./pages/owner/EarningAnalytics";
 import ForgotPassword from "./pages/ForgotPassword";
+import GoogleSetup from "./pages/GoogleSetup";
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
           <Route index element={<Home />} />
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Signup />} />
+          <Route path="signup/google" element={<GoogleSetup />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="venues" element={<VenuesPublic />} />
           <Route path="venues/:id" element={<VenueDetail backTo="/venues" />} />

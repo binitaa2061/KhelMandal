@@ -7,6 +7,8 @@ import CountryPhoneInput, { ALL_COUNTRIES } from "../components/CountryPhoneInpu
 import PasswordInput from "../components/PasswordInput";
 import PasswordStrength from "../components/PasswordStrength";
 import CodeInput from "../components/CodeInput";
+import GoogleButton from "../components/GoogleButton";
+import OrDivider from "../components/OrDivider";
 import useCountdown from "../lib/useCountdown";
 import useUsernameCheck from "../lib/useUsernameCheck";
 import { passwordProblem } from "../lib/passwordRules";
@@ -15,7 +17,7 @@ import { emailProblem } from "../lib/emailRules";
 import { usernameProblem } from "../lib/usernameRules";
 
 export default function Signup() {
-  const { requestSignupCode, completeSignup } = useAuth();
+  const { requestSignupCode, completeSignup, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState("details"); // details | code
@@ -129,6 +131,25 @@ export default function Signup() {
     }
   }
 
+  async function handleGoogle(credential) {
+    setBusy(true);
+    setErrors({});
+    try {
+      const result = await loginWithGoogle(credential, true);
+      if (result.needsProfile) {
+        navigate("/signup/google", {
+          state: { profileToken: result.profileToken, email: result.email, name: result.name, remember: true },
+        });
+      } else {
+        navigate(homePathFor(result.user.role), { replace: true });
+      }
+    } catch (err) {
+      setErrors({ form: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function resend() {
     setBusy(true);
     setErrors({});
@@ -215,6 +236,8 @@ export default function Signup() {
         <FormError>{errors.form}</FormError>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending code…" : "Send verification code"}</button>
       </form>
+    <OrDivider />
+    <GoogleButton onCredential={handleGoogle} text="signup_with" />
     </AuthCard>
   );
 }

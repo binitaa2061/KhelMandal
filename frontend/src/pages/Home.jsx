@@ -44,8 +44,7 @@ function Home() {
             </p>
             <h1 className="mt-4 text-4xl sm:text-6xl">Book Your Next Game</h1>
             <p className="mt-4 text-lg text-brand-100">
-              Play • Connect • Enjoy. Find futsal turfs, see which times are
-              free, and lock in your slot.
+              Find a turf, pick your time and bring your team.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/venues" className="btn btn-volt">
@@ -55,7 +54,7 @@ function Home() {
                 to="/signup"
                 className="btn btn-outline border-white/40 text-white hover:bg-white/10"
               >
-                List your turf
+                Book your turfs
               </Link>
             </div>
           </div>

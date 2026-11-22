@@ -83,6 +83,20 @@ export function AuthProvider({ children }) {
     return { message: data.message };
   }, [finishLogin]);
 
+  // "Continue with Google". Returns { user } for a known account, or
+  // { needsProfile: true, profileToken, email, name } when the person must choose a username first.
+  const loginWithGoogle = useCallback(async (credential, remember) => {
+    const { status, data } = await authRequest("/auth/google", { body: { credential, rememberMe: remember } });
+    if (status === 202) {
+      return { needsProfile: true, profileToken: data.profileToken, email: data.email, name: data.name };
+    }
+    return { user: finishLogin(data.user.email, data, remember) };
+  }, [finishLogin]);
+
+  const completeGoogleSignup = useCallback(async (payload) => {
+    const { data } = await authRequest("/auth/google/complete", { body: payload });
+    return finishLogin(data.user.email, data, payload.rememberMe);
+  }, [finishLogin]);
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
@@ -92,8 +106,9 @@ export function AuthProvider({ children }) {
     () => ({
       user, ready, login, verifyDevice, requestSignupCode, completeSignup,
       requestPasswordReset, verifyResetCode, resetPassword, logout,
+      loginWithGoogle, completeGoogleSignup
     }),
-    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, requestPasswordReset, verifyResetCode, resetPassword, logout]
+    [user, ready, login, verifyDevice, requestSignupCode, completeSignup, requestPasswordReset, verifyResetCode, resetPassword, logout, loginWithGoogle, completeGoogleSignup]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
