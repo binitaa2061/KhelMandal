@@ -100,7 +100,7 @@ function Home() {
             List it, set your prices and opening hours, and let players book
             free times without the back-and-forth.
           </p>
-          <Link to="/signup" className="btn btn-volt mt-8">
+          <Link to="/signup?role=owner" className="btn btn-volt mt-8">
             Get started <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </div>

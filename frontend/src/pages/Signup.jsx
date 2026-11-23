@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { useAuth, homePathFor } from "../context/AuthContext";
 import AuthCard, { Field, FormError } from "../components/AuthCard";
@@ -19,9 +19,9 @@ import { usernameProblem } from "../lib/usernameRules";
 export default function Signup() {
   const { requestSignupCode, completeSignup, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
-
   const [step, setStep] = useState("details"); // details | code
-  const [role, setRole] = useState("player");
+  const [searchParams] = useSearchParams();
+  const [role, setRole] = useState(searchParams.get("role") === "owner" ? "owner" : "player");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
