@@ -47,7 +47,7 @@ const findByIdentifier = async (identifier) => {
   const value = identifier.trim().toLowerCase();
   if (value.includes("@")) {
     const parsed = parseEmail(value);
-    if (parsed.error) return { error: parsed.error, field: "identifier" };
+    if (parsed.error) return { user: null };
     return { user: await User.findOne({ email: parsed.value }).select("+password") };
   }
   return { user: await User.findOne({ username: value }).select("+password") };
