@@ -69,6 +69,22 @@ export default function Signup() {
     return { value: parsed.number };
   }
 
+  // Switching between Player and Turf owner starts the form again, so nothing typed
+  // for one role carries over to the other.
+  function chooseRole(value) {
+    if (value === role) return;
+    setRole(value);
+    setName("");
+    setUsername("");
+    setEmail("");
+    setPhone({ country: "NP", national: "" });
+    setPassword("");
+    setConfirm("");
+    setCode("");
+    setErrors({});
+    setTouched({});
+  }
+
   async function sendCode(e) {
     e?.preventDefault();
     setTouched({ name: true, username: true, email: true });
@@ -199,7 +215,7 @@ export default function Signup() {
               type="button"
               role="radio"
               aria-checked={role === value}
-              onClick={() => setRole(value)}
+              onClick={() => chooseRole(value)}
               className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
                 role === value ? "border-transparent bg-(--sidebar) text-white" : "border-(--line) text-(--ink)"
               }`}

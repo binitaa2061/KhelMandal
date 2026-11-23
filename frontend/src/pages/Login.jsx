@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth, homePathFor } from "../context/AuthContext";
 import AuthCard, { Field, FormError } from "../components/AuthCard";
 import PasswordInput from "../components/PasswordInput";
@@ -10,7 +10,7 @@ import useCountdown from "../lib/useCountdown";
 import { maskEmail } from "../lib/emailRules";
 
 export default function Login() {
-  const { user, login, verifyDevice, loginWithGoogle } = useAuth();
+  const { login, verifyDevice, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -25,9 +25,6 @@ export default function Login() {
   const [wait, startWait] = useCountdown();
 
   const cleanId = identifier.trim().toLowerCase();
-
-  // Already logged in? Go to the right dashboard.
-  if (user && !busy) return <Navigate to={homePathFor(user.role)} replace />;
 
   // Send people back to the page they wanted, but only if it fits their role.
   function finish(u) {
