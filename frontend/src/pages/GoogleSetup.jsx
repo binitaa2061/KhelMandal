@@ -111,7 +111,7 @@ export default function GoogleSetup() {
           ))}
         </div>
         <Field label="Full name" htmlFor="name" error={errors.name || live.name}>
-          <input id="name" className="field" autoComplete="name" value={name}
+          <input id="name" className="field" autoComplete="name" placeholder="Your Full Name" value={name}
             onChange={(e) => edit("name", setName)(e.target.value)} onBlur={() => touch("name")} />
         </Field>
         <Field label="Username" htmlFor="username" error={usernameError} hint={usernameHint}>

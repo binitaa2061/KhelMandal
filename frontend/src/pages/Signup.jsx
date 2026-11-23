@@ -226,27 +226,27 @@ export default function Signup() {
         </div>
 
         <Field label="Full name" htmlFor="name" error={errors.name || live.name}>
-          <input id="name" className="field" autoComplete="name" value={name}
+          <input id="name" className="field" autoComplete="name" placeholder="e.g Riya Shree" value={name}
             onChange={(e) => edit("name", setName)(e.target.value)} onBlur={() => touch("name")} />
         </Field>
         <Field label="Username" htmlFor="username" error={usernameError} hint={usernameHint}>
           <input id="username" className="field" autoComplete="username" autoCapitalize="none" spellCheck={false}
-            placeholder="e.g. bini_01" value={username}
+            placeholder="e.g rishr_01" value={username}
             onChange={(e) => edit("username", setUsername)(e.target.value)} onBlur={() => touch("username")} />
         </Field>
         <Field label="Email" htmlFor="email" error={errors.email || live.email}>
-          <input id="email" className="field" type="email" autoComplete="email" value={email}
+          <input id="email" className="field" type="email" autoComplete="email" placeholder="e.g riysh@example.com" value={email}
             onChange={(e) => edit("email", setEmail)(e.target.value)} onBlur={() => touch("email")} />
         </Field>
         <Field label="Phone (optional)" htmlFor="phone" error={errors.phone}>
           <CountryPhoneInput country={phone.country} national={phone.national} onChange={setPhone} />
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
-          <PasswordInput id="password" autoComplete="new-password" value={password} onChange={setPassword} />
+          <PasswordInput id="password" autoComplete="new-password" placeholder="Create a strong password" value={password} onChange={setPassword} />
           <PasswordStrength password={password} />
         </Field>
         <Field label="Confirm password" htmlFor="confirm" error={errors.confirm}>
-          <PasswordInput id="confirm" autoComplete="new-password" value={confirm} onChange={setConfirm} />
+          <PasswordInput id="confirm" autoComplete="new-password" placeholder="Re-enter your password" value={confirm} onChange={setConfirm} />
         </Field>
 
         <FormError>{errors.form}</FormError>

@@ -116,11 +116,11 @@ export default function ForgotPassword() {
       <AuthCard title="Choose a new password" subtitle="Your code was accepted. Set a strong new password." footer={footer}>
         <form onSubmit={submitPassword} className="space-y-4" noValidate>
           <Field label="New password" htmlFor="password" error={errors.newPassword}>
-            <PasswordInput id="password" autoComplete="new-password" value={password} onChange={setPassword} />
+            <PasswordInput id="password" autoComplete="new-password" placeholder="Create a strong password" value={password} onChange={setPassword} />
             <PasswordStrength password={password} />
           </Field>
           <Field label="Confirm new password" htmlFor="confirm" error={errors.confirm}>
-            <PasswordInput id="confirm" autoComplete="new-password" value={confirm} onChange={setConfirm} />
+            <PasswordInput id="confirm" autoComplete="new-password" placeholder="Re-enter your password" value={confirm} onChange={setConfirm} />
           </Field>
           <FormError>{errors.form}</FormError>
           <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Update password"}</button>
@@ -158,7 +158,7 @@ export default function ForgotPassword() {
     <AuthCard title="Forgot your password?" subtitle="Enter your email and we will send you a code." footer={footer}>
       <form onSubmit={sendCode} className="space-y-4" noValidate>
         <Field label="Email" htmlFor="email" error={errors.email || (email ? emailProblem(email) : "")}>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />
+          <input id="email" className="field" type="email" autoComplete="email" placeholder="e.g riysh@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />
         </Field>
         <FormError>{errors.form}</FormError>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Send code"}</button>

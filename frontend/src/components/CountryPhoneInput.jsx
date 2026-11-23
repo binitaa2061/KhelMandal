@@ -55,7 +55,7 @@ export default function CountryPhoneInput({ country, national, onChange, id = "p
         type="tel"
         inputMode="tel"
         autoComplete="tel-national"
-        placeholder="Phone number (optional)"
+        placeholder="e.g 9812345678"
         value={national}
         onChange={(e) => onChange({ country, national: e.target.value })}
       />

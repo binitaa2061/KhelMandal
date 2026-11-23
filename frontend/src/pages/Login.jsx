@@ -139,11 +139,11 @@ export default function Login() {
     <AuthCard title="Welcome back" subtitle="Log in to find and book turfs." footer={footer}>
       <form onSubmit={submitPassword} className="space-y-4" noValidate>
         <Field label="Username" htmlFor="identifier" error={errors.identifier}>
-          <input id="identifier" className="field" autoComplete="username" autoCapitalize="none" spellCheck={false}
+          <input id="identifier" className="field" autoComplete="username" placeholder="e.g rishr_01" autoCapitalize="none" spellCheck={false}
             value={identifier} onChange={(e) => { setIdentifier(e.target.value); setErrors((x) => ({ ...x, identifier: undefined })); }} />
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
-          <PasswordInput id="password" autoComplete="current-password" value={password}
+          <PasswordInput id="password" autoComplete="current-password" placeholder="Enter your password" value={password}
             onChange={(v) => { setPassword(v); setErrors((x) => ({ ...x, password: undefined })); }} />
         </Field>
         <div className="flex items-center justify-between text-sm">
