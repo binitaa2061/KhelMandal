@@ -51,8 +51,12 @@ app.use("/api/venues", venueRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/bookings", bookingRoutes);
 
+const paymentRoutes = require("./routes/paymentRoutes");
+app.use("/api/payments", paymentRoutes);
+
 // 404 handler for unknown routes
 app.use((req, res) => {
+app.use("/api/payments", paymentRoutes);
   res.status(404).json({
     message: `Route not found: ${req.method} ${req.originalUrl}`,
   });

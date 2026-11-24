@@ -5,6 +5,18 @@ const { CANCELLATION_REASONS } = require("../constants/cancellationReasons");
 
 const APP_TIMEZONE = "Asia/Kathmandu";
 const { getSuspendedOwnerIds } = require("../utils/venueVisibility");
+const {
+  HOLD_MINUTES,
+  PAYMENT_METHODS,
+  ENABLED_METHODS,
+  ONLINE_METHODS,
+  buildBreakdown,
+} = require("../constants/payment");
+const { blockingFilter, expireStaleHolds } = require("../utils/bookingHolds");
+const {
+  validateContactName,
+  validateNepalPhone,
+} = require("../utils/contactRules");
 
 // Booking length rules (in minutes). Change these to adjust the rules.
 const DEFAULT_BOOKING_MINUTES = 60;
@@ -17,6 +29,7 @@ const MAX_ADVANCE_DAYS = 14;
 
 // Thrown inside the transaction when the requested time is taken
 class SlotTakenError extends Error {}
+
 // Thrown inside the transaction when the venue was closed or hidden meanwhile
 class VenueUnavailableError extends Error {}
 
@@ -67,7 +80,7 @@ const createBooking = async (req, res, next) => {
   let session;
 
   try {
-    const { venueId, date, startTime } = req.body;
+    const { venueId, date, startTime, paymentMethod } = req.body;
     const durationMinutes =
       req.body.durationMinutes === undefined
         ? DEFAULT_BOOKING_MINUTES
@@ -104,6 +117,24 @@ const createBooking = async (req, res, next) => {
       return res.status(400).json({
         message: `Duration must be ${MIN_BOOKING_MINUTES} to ${MAX_BOOKING_MINUTES} minutes, in steps of ${BOOKING_STEP_MINUTES}`,
       });
+    }
+    // Contact details and payment method chosen in the booking popups
+    const contactName = validateContactName(req.body.contactName);
+    if (contactName.error) {
+      return res.status(400).json({ message: contactName.error });
+    }
+    const contactPhone = validateNepalPhone(req.body.contactPhone);
+    if (contactPhone.error) {
+      return res.status(400).json({ message: contactPhone.error });
+    }
+
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ message: "Please choose a payment method" });
+    }
+    if (!ENABLED_METHODS.includes(paymentMethod)) {
+      return res
+        .status(400)
+        .json({ message: "This payment method is not available yet" });
     }
 
     if (!mongoose.isValidObjectId(venueId)) {
@@ -145,8 +176,11 @@ const createBooking = async (req, res, next) => {
       });
     }
 
-    const price =
-      Math.round(venue.pricePerHour * (durationMinutes / 60) * 100) / 100;
+    const breakdown = buildBreakdown(venue.pricePerHour, durationMinutes);
+    const price = breakdown.total;
+
+    // Tidy up holds that ran out (they no longer block slots anyway)
+    await expireStaleHolds();
 
     let booking;
     session = await mongoose.startSession();
@@ -168,7 +202,7 @@ const createBooking = async (req, res, next) => {
       const clash = await Booking.exists({
         venue: venue._id,
         date,
-        status: "confirmed",
+        ...blockingFilter(),
         startTime: { $lt: endTime },
         endTime: { $gt: startTime },
       }).session(session);
@@ -184,6 +218,14 @@ const createBooking = async (req, res, next) => {
             startTime,
             endTime,
             price,
+            contactName: contactName.value,
+            contactPhone: contactPhone.value,
+            paymentMethod,
+            // Online payments: not confirmed until the backend verifies the payment
+            status: ONLINE_METHODS.includes(paymentMethod)
+              ? "pending_payment"
+              : "confirmed",
+            holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
           },
         ],
         { session }
@@ -191,17 +233,31 @@ const createBooking = async (req, res, next) => {
       booking = created[0];
     });
 
-    res.status(201).json({ message: "Booking confirmed", booking });
+    res.status(201).json({
+      message: `Slot reserved for ${HOLD_MINUTES} minutes. Complete the payment to confirm your booking.`,
+      booking,
+      breakdown,
+      holdMinutes: HOLD_MINUTES,
+    });
+
   } catch (error) {
-      if (error instanceof VenueUnavailableError) {
+    if (error instanceof SlotTakenError) {
+      return res.status(409).json({
+        message: "This time slot has just been taken. Please choose another time.",
+      });
+    }
+
+    if (error instanceof VenueUnavailableError) {
       return res.status(404).json({ message: "Venue not found" });
     }
+
     if (error.name === "ValidationError") {
       const message = Object.values(error.errors)
         .map((e) => e.message)
         .join(", ");
       return res.status(400).json({ message });
     }
+
     next(error);
   } finally {
     if (session) await session.endSession();
@@ -250,7 +306,7 @@ const getVenueAvailability = async (req, res, next) => {
     const bookings = await Booking.find({
       venue: venue._id,
       date,
-      status: "confirmed",
+      ...blockingFilter(),
     })
       .select("startTime endTime -_id")
       .sort({ startTime: 1 });
@@ -297,7 +353,7 @@ const getVenueAvailability = async (req, res, next) => {
 
 // ---------- Booking history ----------
 
-const HISTORY_STATUSES = ["confirmed", "cancelled"];
+const HISTORY_STATUSES = ["confirmed", "cancelled", "pending_payment", "expired"];
 
 // Shared by the player, owner and admin lists.
 // Applies optional filters (status, date), pagination and sorting.
@@ -311,7 +367,7 @@ const findBookingPage = async ({ baseFilter, query, populate }) => {
       typeof query.status !== "string" ||
       !HISTORY_STATUSES.includes(query.status)
     ) {
-      return { error: "Status must be one of: confirmed, cancelled" };
+      return { error: `Status must be one of: ${HISTORY_STATUSES.join(", ")}` };
     }
     filter.status = query.status;
   }
@@ -340,10 +396,12 @@ const findBookingPage = async ({ baseFilter, query, populate }) => {
 // GET /api/bookings/mine?status=&date=&page=&limit=  (player: own history)
 const getMyBookings = async (req, res, next) => {
   try {
+    await expireStaleHolds();
     const result = await findBookingPage({
       baseFilter: { player: req.user._id },
       query: req.query,
       populate: [{ path: "venue", select: "name address" }],
+      
     });
     if (result.error) return res.status(400).json({ message: result.error });
     res.status(200).json(result.data);

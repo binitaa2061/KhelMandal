@@ -34,11 +34,21 @@ const bookingSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    // Details the player typed in the booking popup
+    contactName: { type: String, trim: true, maxlength: 60 },
+    contactPhone: { type: String, trim: true, maxlength: 15 },
+    paymentMethod: {
+      type: String,
+      enum: ["esewa", "khalti", "bank", "cash"],
+    },
+    // pending_payment: slot is held until holdExpiresAt, waiting for verified payment
+    // expired: the hold ran out before payment was verified
     status: {
       type: String,
-      enum: ["confirmed", "cancelled"],
+      enum: ["pending_payment", "confirmed", "cancelled", "expired"],
       default: "confirmed",
     },
+    holdExpiresAt: { type: Date },
     // Filled in only when a booking is cancelled
     cancellation: {
       cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
@@ -50,7 +60,7 @@ const bookingSchema = new mongoose.Schema(
         maxlength: [300, "Note cannot exceed 300 characters"],
       },
       cancelledAt: { type: Date },
-    },  
+    },
   },
   { timestamps: true }
 );
@@ -58,5 +68,7 @@ const bookingSchema = new mongoose.Schema(
 // Speeds up the overlap check. Overlaps are prevented by a transaction
 // in the controller, since a unique index cannot detect overlapping ranges.
 bookingSchema.index({ venue: 1, date: 1, status: 1 });
+// Speeds up finding holds that have run out
+bookingSchema.index({ status: 1, holdExpiresAt: 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);
