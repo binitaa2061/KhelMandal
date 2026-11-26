@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, MapPin, Clock, Banknote, ExternalLink } from "lucide-react";
 import AvailabilityPicker from "../components/AvailabilityPicker";
+import BookingPanel from "../components/BookingPanel";
 import { photo } from "../lib/photos";
 import { formatRs } from "../lib/format";
 import { fetchVenue } from "../lib/venueApi";
@@ -12,6 +13,8 @@ import {
 export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
   const { id } = useParams();
   const [state, setState] = useState({ id: "", venue: null, error: "" });
+  const [slot, setSlot] = useState({ date: "", freeRanges: [], loading: true });
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -63,7 +66,14 @@ export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
           <section className="card space-y-4 p-5 sm:p-6">
             <h2 className="text-lg font-semibold text-(--ink)">Availability</h2>
             <p className="text-sm text-(--ink-soft)">You can book up to 14 days ahead, for 1 hour or more.</p>
-            <AvailabilityPicker venueId={v._id} />
+            <AvailabilityPicker venueId={v._id} refreshKey={refreshKey} onData={setSlot} />
+            <BookingPanel
+              venue={v}
+              date={slot.date}
+              freeRanges={slot.freeRanges}
+              loading={slot.loading}
+              onSlotTaken={() => setRefreshKey((k) => k + 1)}
+            />
             <button className="btn btn-primary" disabled title="Booking from this page comes in the next step">
               Book this turf (coming next)
             </button>

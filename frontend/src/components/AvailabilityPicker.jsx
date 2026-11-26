@@ -5,7 +5,7 @@ import {
   todayInNepal, addDays, weekdayShort, monthShort, dayOfMonth, BOOKING_WINDOW_DAYS,
 } from "../lib/dates";
 
-export default function AvailabilityPicker({ venueId }) {
+export default function AvailabilityPicker({ venueId, refreshKey = 0, onData }) {
   const today = useMemo(() => todayInNepal(), []);
   const days = useMemo(
     () => Array.from({ length: BOOKING_WINDOW_DAYS + 1 }, (_, i) => addDays(today, i)),
@@ -13,7 +13,7 @@ export default function AvailabilityPicker({ venueId }) {
   );
   const [date, setDate] = useState(today);
   const [state, setState] = useState({ key: "", data: null, error: "" });
-  const key = `${venueId}|${date}`;
+  const key = `${venueId}|${date}|${refreshKey}`;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -27,6 +27,11 @@ export default function AvailabilityPicker({ venueId }) {
   const loading = state.key !== key;
   const free = state.data?.freeRanges ?? [];
   const booked = state.data?.bookedRanges ?? [];
+  // Tell the booking form which day is chosen and which times are free
+  useEffect(() => {
+    onData?.({ date, freeRanges: state.data?.freeRanges ?? [], loading });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, state, loading]);
 
   return (
     <div className="space-y-4">

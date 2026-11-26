@@ -13,3 +13,9 @@ const fmt = (dateStr, opts) =>
 export const weekdayShort = (d) => fmt(d, { weekday: "short" });
 export const monthShort = (d) => fmt(d, { month: "short" });
 export const dayOfMonth = (d) => fmt(d, { day: "numeric" });
+// Current clock time in Nepal as "HH:MM"
+export function nowTimeInNepal() {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kathmandu", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date());
+}
