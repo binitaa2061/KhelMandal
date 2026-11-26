@@ -5,6 +5,7 @@ const Payment = require("../models/Payment");
 const { ENABLED_METHODS, ONLINE_METHODS } = require("../constants/payment");
 const esewa = require("../utils/esewa");
 const khalti = require("../utils/khalti");
+const { settlePayment } = require("../utils/paymentService");
 
 const backendUrl = () =>
   process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5000}`;
@@ -17,8 +18,8 @@ const redirectFor = (payment) => {
     return esewa.buildForm({
       amount: payment.amount,
       transactionUuid: payment.transactionUuid,
-      successUrl: `${base}/return`,
-      failureUrl: `${base}/return`,
+      successUrl: `${base}/success`,
+      failureUrl: `${base}/failure/${payment._id}`,
     });
   }
   return { url: payment.paymentUrl, fields: null };
@@ -35,6 +36,8 @@ const respond = (res, status, payment, booking) =>
     holdExpiresAt: booking.holdExpiresAt,
     redirect: redirectFor(payment),
   });
+
+// ---------- Starting a payment ----------
 
 // POST /api/payments/bookings/:bookingId/start   body: { "method": "esewa" | "khalti" } (optional)
 const startPayment = async (req, res, next) => {
@@ -64,7 +67,7 @@ const startPayment = async (req, res, next) => {
     }
 
     // Method: the one given now, otherwise the one chosen when booking
-    const method = req.body.method || booking.paymentMethod;
+    const method = (req.body && req.body.method) || booking.paymentMethod;
     if (!ONLINE_METHODS.includes(method) || !ENABLED_METHODS.includes(method)) {
       return res.status(400).json({ message: "Please choose eSewa or Khalti" });
     }
@@ -85,6 +88,7 @@ const startPayment = async (req, res, next) => {
     }
 
     // The player switched method: retire the old attempt
+    // (if it was actually paid, checking it later still finds the money)
     if (waiting) {
       await Payment.updateOne({ _id: waiting._id, status: "initiated" }, { $set: { status: "superseded" } });
     }
@@ -143,4 +147,144 @@ const startPayment = async (req, res, next) => {
   }
 };
 
-module.exports = { startPayment };
+// ---------- Coming back from the gateways ----------
+// These addresses are opened by the player's browser when the gateway sends them back.
+// Nothing in the address is trusted: we ask the gateway directly, then redirect the
+// player to the website's result page, which shows what the backend recorded.
+
+const toResultPage = (res, paymentId) =>
+  res.redirect(
+    paymentId
+      ? `${clientUrl()}/player/payment/result?payment=${paymentId}`
+      : `${clientUrl()}/player/payment/result?error=invalid`
+  );
+
+// GET /api/payments/esewa/success?data=<base64>   (eSewa sends the player here after paying)
+const esewaSuccess = async (req, res, next) => {
+  try {
+    const data = esewa.readReturnData(req.query.data);
+    if (!data || data.product_code !== process.env.ESEWA_PRODUCT_CODE) {
+      return toResultPage(res, null);
+    }
+    const payment = await Payment.findOne({
+      transactionUuid: data.transaction_uuid,
+      method: "esewa",
+    });
+    if (!payment) return toResultPage(res, null);
+
+    await settlePayment(payment._id, { force: true });
+    return toResultPage(res, payment._id);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/payments/esewa/failure/:paymentId   (eSewa sends the player here if not paid)
+const esewaFailure = async (req, res, next) => {
+  try {
+    const { paymentId } = req.params;
+    if (!mongoose.isValidObjectId(paymentId)) return toResultPage(res, null);
+
+    const payment = await settlePayment(paymentId, { force: true });
+    if (!payment) return toResultPage(res, null);
+
+    // The player came back without paying and eSewa knows nothing of a payment
+    if (
+      payment.status === "initiated" &&
+      ["NOT_FOUND", "CANCELED"].includes(payment.gatewayStatus)
+    ) {
+      await Payment.updateOne(
+        { _id: payment._id, status: "initiated" },
+        { $set: { status: "cancelled" } }
+      );
+    }
+    return toResultPage(res, payment._id);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/payments/khalti/return?pidx=...   (Khalti sends the player here)
+const khaltiReturn = async (req, res, next) => {
+  try {
+    const { pidx } = req.query;
+    if (typeof pidx !== "string" || pidx.length > 100) return toResultPage(res, null);
+
+    const payment = await Payment.findOne({ gatewayRef: pidx, method: "khalti" });
+    if (!payment) return toResultPage(res, null);
+
+    await settlePayment(payment._id, { force: true });
+    return toResultPage(res, payment._id);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ---------- Checking a payment (result page, interrupted payments) ----------
+
+// GET /api/payments/:paymentId   (player: own payment)
+// If the payment is still waiting, this asks the gateway again first.
+const getPayment = async (req, res, next) => {
+  try {
+    const { paymentId } = req.params;
+    if (!mongoose.isValidObjectId(paymentId)) {
+      return res.status(404).json({ message: "Payment not found" });
+    }
+
+    let payment = await Payment.findOne({ _id: paymentId, player: req.user._id });
+    if (!payment) return res.status(404).json({ message: "Payment not found" });
+
+    let booking = await Booking.findById(payment.booking).populate("venue", "name address");
+
+    // Not finished yet? Ask the gateway (this is what rescues interrupted payments)
+    const unfinished =
+      payment.status !== "succeeded" || (booking && booking.status !== "confirmed");
+    if (unfinished && payment.status !== "failed") {
+      payment = (await settlePayment(payment._id)) || payment;
+      booking = await Booking.findById(payment.booking).populate("venue", "name address");
+    }
+
+    const holdActive =
+      booking &&
+      booking.status === "pending_payment" &&
+      booking.holdExpiresAt &&
+      booking.holdExpiresAt > new Date();
+
+    res.status(200).json({
+      payment: {
+        id: payment._id,
+        method: payment.method,
+        status: payment.status,
+        amount: payment.amount,
+        currency: payment.currency,
+        transactionUuid: payment.transactionUuid,
+        gatewayTransactionId: payment.gatewayTransactionId,
+        paidAt: payment.paidAt,
+        failureReason: payment.failureReason,
+        refundRequired: payment.refundRequired,
+        createdAt: payment.createdAt,
+      },
+      booking: booking && {
+        id: booking._id,
+        status: booking.status,
+        date: booking.date,
+        startTime: booking.startTime,
+        endTime: booking.endTime,
+        price: booking.price,
+        holdExpiresAt: booking.holdExpiresAt,
+        contactName: booking.contactName,
+        contactPhone: booking.contactPhone,
+        venue: booking.venue,
+      },
+      // The website uses these instead of guessing
+      bookingConfirmed: Boolean(booking && booking.status === "confirmed"),
+      canRetry: Boolean(
+        holdActive && ["failed", "cancelled", "expired", "superseded"].includes(payment.status)
+      ),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { startPayment, esewaSuccess, esewaFailure, khaltiReturn, getPayment };

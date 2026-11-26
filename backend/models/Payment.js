@@ -32,8 +32,14 @@ const paymentSchema = new mongoose.Schema(
     paymentUrl: { type: String },
     // The gateway's own receipt/transaction number, filled after verification
     gatewayTransactionId: { type: String },
+    // The gateway's last reported status word (for support and debugging)
+    gatewayStatus: { type: String },
     failureReason: { type: String },
     paidAt: { type: Date },
+    verifiedAt: { type: Date },
+    lastCheckedAt: { type: Date },
+    // Money was received but the slot was no longer free: needs a refund
+    refundRequired: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
