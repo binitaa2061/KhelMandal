@@ -5,7 +5,7 @@ const Payment = require("../models/Payment");
 const { ENABLED_METHODS, ONLINE_METHODS } = require("../constants/payment");
 const esewa = require("../utils/esewa");
 const khalti = require("../utils/khalti");
-const { settlePayment } = require("../utils/paymentService");
+const { settlePayment, releaseBooking } = require("../utils/paymentService");
 
 const backendUrl = () =>
   process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5000}`;
@@ -197,6 +197,7 @@ const esewaFailure = async (req, res, next) => {
         { _id: payment._id, status: "initiated" },
         { $set: { status: "cancelled" } }
       );
+      await releaseBooking(payment);
     }
     return toResultPage(res, payment._id);
   } catch (error) {
@@ -315,7 +316,8 @@ const cancelPayment = async (req, res, next) => {
       );
       payment = await Payment.findById(payment._id);
     }
-
+    // A cancelled payment cancels the booking and frees the time for everyone
+    if (payment.status === "cancelled") await releaseBooking(payment);
     res.status(200).json(await describePayment(payment));
   } catch (error) {
     next(error);

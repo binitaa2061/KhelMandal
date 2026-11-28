@@ -99,6 +99,23 @@ const confirmBookingForPayment = async (payment) => {
   return result;
 };
 
+// When a payment is cancelled, the booking is cancelled too and the time is free for
+// anyone straight away (no waiting for the 10 minutes). Does nothing if another attempt
+// for this booking is still waiting or already paid, or if the booking is not unpaid.
+const releaseBooking = async (payment) => {
+  const other = await Payment.exists({
+    booking: payment.booking,
+    _id: { $ne: payment._id },
+    status: { $in: ["initiated", "succeeded"] },
+  });
+  if (other) return false;
+  const r = await Booking.updateOne(
+    { _id: payment.booking, status: "pending_payment" },
+    { $set: { status: "cancelled" } }
+  );
+  return r.modifiedCount > 0;
+};
+
 // Re-checks a payment with its gateway and updates our records.
 // Returns the fresh payment. Used by the return pages and the status endpoint.
 const settlePayment = async (paymentId, { force = false } = {}) => {
@@ -161,6 +178,7 @@ const settlePayment = async (paymentId, { force = false } = {}) => {
         },
       }
     );
+    if (answer.outcome === "cancelled") await releaseBooking(payment);
     return Payment.findById(paymentId);
   }
 
@@ -169,4 +187,4 @@ const settlePayment = async (paymentId, { force = false } = {}) => {
   return Payment.findById(paymentId);
 };
 
-module.exports = { askGateway, confirmBookingForPayment, settlePayment };
+module.exports = { askGateway, confirmBookingForPayment, settlePayment, releaseBooking };
