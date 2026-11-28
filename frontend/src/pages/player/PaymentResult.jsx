@@ -248,7 +248,7 @@ export default function PaymentResult() {
     screen = (
       <Shell icon={XCircle} tone="red" title={cancelled ? "Payment cancelled" : "Payment unsuccessful"}
         text={cancelled ? "You cancelled the payment. No money was taken." : "The payment did not go through. No booking was confirmed."}>
-        <StatusPair payment={cancelled ? "Cancelled" : "Failed"} booking="Not confirmed" tone="red" />
+        <StatusPair payment={cancelled ? "Cancelled" : "Failed"} booking={cancelled ? "Cancelled" : "Not confirmed"} tone="red" />
         <p className="text-sm text-(--ink-soft)">{booking?.venue?.name} · {when}</p>
         {canRetry ? (
           <>
@@ -258,7 +258,7 @@ export default function PaymentResult() {
           </>
         ) : (
           <>
-            <p className="text-sm text-(--ink-soft)">The reservation has ended, so the slot is open to others again.</p>
+          <p className="text-sm text-(--ink-soft)">{cancelled ? "Your booking was cancelled and this time is open to everyone again." : "The reservation has ended, so the slot is open to others again."}</p>
             <div className="flex flex-col gap-2 sm:flex-row">{bookAgain}</div>
           </>
         )}
