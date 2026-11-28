@@ -1,3 +1,5 @@
+import { to12h } from "./venueFields";
+
 // Helpers for choosing a start time and length inside the free ranges.
 // Rules match the backend: 60 to 240 minutes, in steps of 30.
 export const MIN_MINUTES = 60;
@@ -47,3 +49,49 @@ export const durationLabel = (m) => {
 // Display only: the backend always works out the real price itself
 export const priceFor = (ratePerHour, minutes) =>
   Math.round(Number(ratePerHour) * (minutes / 60) * 100) / 100;
+
+// Checks a start time the player typed.
+// Returns { ok: true } or { ok: false, message } with a message to show under the box.
+export function checkStart({
+  startTime, freeRanges, bookedRanges = [], openingTime, closingTime, isToday = false, nowTime = "00:00",
+}) {
+  if (!startTime) return { ok: false, message: "" };
+  const s = toMinutes(startTime);
+
+  if (isToday && startTime <= nowTime) {
+    return { ok: false, message: "That time has already passed. Please choose a later time." };
+  }
+  if (openingTime && closingTime) {
+    const open = toMinutes(openingTime);
+    const close = toMinutes(closingTime);
+    if (s < open || s >= close) {
+      return { ok: false, message: `This turf is open from ${to12h(openingTime)} to ${to12h(closingTime)}.` };
+    }
+    if (s + MIN_MINUTES > close) {
+      return { ok: false, message: "Not enough time before closing. A booking needs at least 1 hour." };
+    }
+  }
+  const taken = bookedRanges.some((r) => toMinutes(rangeStart(r)) <= s && s < toMinutes(rangeEnd(r)));
+  if (taken) {
+    return { ok: false, message: "This turf is already booked for the selected time. Please choose another time." };
+  }
+  const free = freeRanges.find((r) => toMinutes(rangeStart(r)) <= s && s < toMinutes(rangeEnd(r)));
+  if (!free) {
+    // Not inside a free range and not booked: a gap shorter than the minimum booking
+    const nextBooked = bookedRanges
+      .map((r) => toMinutes(rangeStart(r)))
+      .filter((b) => b > s)
+      .sort((a, b) => a - b)[0];
+    return {
+      ok: false,
+      message: nextBooked !== undefined
+        ? `Only ${nextBooked - s} minutes are free from this time. A booking needs at least 1 hour.`
+        : "This time is not available. A booking needs at least 1 hour of free time.",
+    };
+  }
+  const room = toMinutes(rangeEnd(free)) - s;
+  if (room < MIN_MINUTES) {
+    return { ok: false, message: `Only ${room} minutes are free from this time. A booking needs at least 1 hour.` };
+  }
+  return { ok: true };
+}

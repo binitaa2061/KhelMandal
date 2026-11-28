@@ -29,7 +29,12 @@ export default function AvailabilityPicker({ venueId, refreshKey = 0, onData }) 
   const booked = state.data?.bookedRanges ?? [];
   // Tell the booking form which day is chosen and which times are free
   useEffect(() => {
-    onData?.({ date, freeRanges: state.data?.freeRanges ?? [], loading });
+    onData?.({
+      date,
+      freeRanges: state.data?.freeRanges ?? [],
+      bookedRanges: state.data?.bookedRanges ?? [],
+      loading,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, state, loading]);
 

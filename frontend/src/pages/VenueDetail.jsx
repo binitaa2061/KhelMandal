@@ -9,11 +9,13 @@ import { fetchVenue } from "../lib/venueApi";
 import {
   venuePrice, venueOpen, venueClose, venueAddress, to12h, mapsLink, samplePhotoName,
 } from "../lib/venueFields";
+import { useReturnFromPayment } from "../lib/pendingPayment";
 
 export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
   const { id } = useParams();
+  useReturnFromPayment();
   const [state, setState] = useState({ id: "", venue: null, error: "" });
-  const [slot, setSlot] = useState({ date: "", freeRanges: [], loading: true });
+  const [slot, setSlot] = useState({ date: "", freeRanges: [], bookedRanges: [], loading: true });
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
               venue={v}
               date={slot.date}
               freeRanges={slot.freeRanges}
+              bookedRanges={slot.bookedRanges}
               loading={slot.loading}
               onSlotTaken={() => setRefreshKey((k) => k + 1)}
             />

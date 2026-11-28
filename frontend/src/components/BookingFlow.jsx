@@ -11,8 +11,10 @@ import { formatRs } from "../lib/format";
 import { to12h } from "../lib/venueFields";
 import { weekdayShort, dayOfMonth, monthShort } from "../lib/dates";
 import { durationLabel } from "../lib/bookingMath";
+import { rememberPendingPayment } from "../lib/pendingPayment";
 
 const HOLD_MINUTES = 10; // shown to the player; the backend enforces the real hold
+const REDIRECT_SLOW_MS = 8000; // after this, offer a way out if the payment page has not opened
 
 // Cash and bank are shown but cannot be chosen yet
 const METHODS = [
@@ -37,6 +39,8 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
   const [error, setError] = useState("");
   const [slotTaken, setSlotTaken] = useState(false);
   const [bookingId, setBookingId] = useState(null);
+  const [slow, setSlow] = useState(false);
+  const redirectData = useRef(null); // what the backend prepared, kept in case we must open it again
   const working = useRef(false); // blocks double clicks even before React re-renders
 
   // Coming back with the browser's Back button from the payment page
@@ -46,6 +50,29 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
+  // If the payment page does not open, don't leave the player stuck on the spinner
+  useEffect(() => {
+    if (!redirecting) { setSlow(false); return undefined; }
+    const t = setTimeout(() => setSlow(true), REDIRECT_SLOW_MS);
+    return () => clearTimeout(t);
+  }, [redirecting]);
+
+  const openAgain = () => {
+    try {
+      goToGateway(redirectData.current);
+    } catch (e) {
+      setError(e.message);
+      leaveRedirect();
+    }
+  };
+
+  // Back to the payment method step (the reserved slot and payment attempt are kept)
+  const leaveRedirect = () => {
+    working.current = false;
+    setBusy(false);
+    setRedirecting("");
+    setSlow(false);
+  };
   const nameError = nameProblem(name);
   const phoneError = phoneProblem(phone, touched.phone);
   const phoneBlocking = phoneProblem(phone, true);
@@ -78,7 +105,9 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
         setBookingId(id);
       }
       const { data: pay } = await startPayment(id, method);
+      redirectData.current = pay.redirect;
       setRedirecting(method);
+      if (pay.payment?.id) rememberPendingPayment(pay.payment.id);
       goToGateway(pay.redirect);
       // The page now leaves for the payment site; working stays true on purpose
     } catch (e) {
@@ -109,7 +138,7 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
     </div>
   );
 
-  // ----- Waiting for the redirect -----
+    // ----- Waiting for the redirect -----
   if (redirecting) {
     return (
       <Modal title={`Taking you to ${METHOD_NAME[redirecting]}`} locked>
@@ -118,6 +147,17 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
           <p className="text-sm text-(--ink-soft)">
             Your slot is reserved. Please don't close or refresh this page.
           </p>
+          {slow && (
+            <div className="w-full space-y-3 border-t border-(--line) pt-4">
+              <p className="text-sm text-(--ink)">
+                {METHOD_NAME[redirecting]} is taking longer than usual to open. Your slot stays reserved for {HOLD_MINUTES} minutes.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button type="button" className="btn btn-primary flex-1" onClick={openAgain}>Open {METHOD_NAME[redirecting]} again</button>
+                <button type="button" className="btn btn-outline flex-1" onClick={leaveRedirect}>Go back</button>
+              </div>
+            </div>
+          )}
         </div>
       </Modal>
     );

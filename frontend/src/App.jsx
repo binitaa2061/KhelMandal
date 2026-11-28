@@ -19,12 +19,15 @@ import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import EarningAnalytics from "./pages/owner/EarningAnalytics";
 import ForgotPassword from "./pages/ForgotPassword";
 import GoogleSetup from "./pages/GoogleSetup";
+import { NotificationProvider } from "./context/NotificationContext";
+import PaymentResult from "./pages/player/PaymentResult";
 
 function App() {
   return (
     <AuthProvider>
-      <Routes>
-        {/* Public pages */}
+      <NotificationProvider>
+        <Routes>
+          {/* Public pages */}
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="login" element={<Login />} />
@@ -58,6 +61,7 @@ function App() {
             element={<DashboardPlaceholder icon={CalendarDays} title="My Bookings" text="Your bookings will appear here." />}
           />
           <Route path="history" element={<BookingHistory />} />
+          <Route path="payment/result" element={<PaymentResult />} />
           <Route
             path="profile"
             element={<DashboardPlaceholder icon={User} title="Profile" text="Your profile will appear here." />}
@@ -96,8 +100,9 @@ function App() {
             path="settings"
             element={<DashboardPlaceholder icon={Settings} title="Settings" text="Your settings will appear here." />}
           />
-        </Route>
-      </Routes>
+          </Route>
+        </Routes>
+      </NotificationProvider>
     </AuthProvider>
   );
 }
