@@ -220,7 +220,51 @@ const khaltiReturn = async (req, res, next) => {
   }
 };
 
-// ---------- Checking a payment (result page, interrupted payments) ----------
+// ---------- Checking and cancelling a payment ----------
+
+// The answer the website needs about one payment (same shape for check and cancel)
+const describePayment = async (payment) => {
+  const booking = await Booking.findById(payment.booking).populate("venue", "name address");
+
+  const holdActive =
+    booking &&
+    booking.status === "pending_payment" &&
+    booking.holdExpiresAt &&
+    booking.holdExpiresAt > new Date();
+
+  return {
+    payment: {
+      id: payment._id,
+      method: payment.method,
+      status: payment.status,
+      amount: payment.amount,
+      currency: payment.currency,
+      transactionUuid: payment.transactionUuid,
+      gatewayTransactionId: payment.gatewayTransactionId,
+      paidAt: payment.paidAt,
+      failureReason: payment.failureReason,
+      refundRequired: payment.refundRequired,
+      createdAt: payment.createdAt,
+    },
+    booking: booking && {
+      id: booking._id,
+      status: booking.status,
+      date: booking.date,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      price: booking.price,
+      holdExpiresAt: booking.holdExpiresAt,
+      contactName: booking.contactName,
+      contactPhone: booking.contactPhone,
+      venue: booking.venue,
+    },
+    // The website uses these instead of guessing
+    bookingConfirmed: Boolean(booking && booking.status === "confirmed"),
+    canRetry: Boolean(
+      holdActive && ["initiated", "failed", "cancelled", "expired", "superseded"].includes(payment.status)
+    ),
+  };
+};
 
 // GET /api/payments/:paymentId   (player: own payment)
 // If the payment is still waiting, this asks the gateway again first.
@@ -234,57 +278,48 @@ const getPayment = async (req, res, next) => {
     let payment = await Payment.findOne({ _id: paymentId, player: req.user._id });
     if (!payment) return res.status(404).json({ message: "Payment not found" });
 
-    let booking = await Booking.findById(payment.booking).populate("venue", "name address");
+    const booking = await Booking.findById(payment.booking);
 
     // Not finished yet? Ask the gateway (this is what rescues interrupted payments)
     const unfinished =
       payment.status !== "succeeded" || (booking && booking.status !== "confirmed");
     if (unfinished && payment.status !== "failed") {
       payment = (await settlePayment(payment._id)) || payment;
-      booking = await Booking.findById(payment.booking).populate("venue", "name address");
     }
 
-    const holdActive =
-      booking &&
-      booking.status === "pending_payment" &&
-      booking.holdExpiresAt &&
-      booking.holdExpiresAt > new Date();
-
-    res.status(200).json({
-      payment: {
-        id: payment._id,
-        method: payment.method,
-        status: payment.status,
-        amount: payment.amount,
-        currency: payment.currency,
-        transactionUuid: payment.transactionUuid,
-        gatewayTransactionId: payment.gatewayTransactionId,
-        paidAt: payment.paidAt,
-        failureReason: payment.failureReason,
-        refundRequired: payment.refundRequired,
-        createdAt: payment.createdAt,
-      },
-      booking: booking && {
-        id: booking._id,
-        status: booking.status,
-        date: booking.date,
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        price: booking.price,
-        holdExpiresAt: booking.holdExpiresAt,
-        contactName: booking.contactName,
-        contactPhone: booking.contactPhone,
-        venue: booking.venue,
-      },
-      // The website uses these instead of guessing
-      bookingConfirmed: Boolean(booking && booking.status === "confirmed"),
-      canRetry: Boolean(
-        holdActive && ["failed", "cancelled", "expired", "superseded"].includes(payment.status)
-      ),
-    });
+    res.status(200).json(await describePayment(payment));
   } catch (error) {
     next(error);
   }
 };
 
-module.exports = { startPayment, esewaSuccess, esewaFailure, khaltiReturn, getPayment };
+// POST /api/payments/:paymentId/cancel   (player: stop a payment that was not completed)
+// The gateway is asked first. If the money was actually paid, nothing is cancelled.
+const cancelPayment = async (req, res, next) => {
+  try {
+    const { paymentId } = req.params;
+    if (!mongoose.isValidObjectId(paymentId)) {
+      return res.status(404).json({ message: "Payment not found" });
+    }
+
+    let payment = await Payment.findOne({ _id: paymentId, player: req.user._id });
+    if (!payment) return res.status(404).json({ message: "Payment not found" });
+
+    if (payment.status === "initiated") {
+      payment = (await settlePayment(payment._id, { force: true })) || payment;
+    }
+    if (payment.status === "initiated") {
+      await Payment.updateOne(
+        { _id: payment._id, status: "initiated" },
+        { $set: { status: "cancelled", failureReason: "Cancelled by the player" } }
+      );
+      payment = await Payment.findById(payment._id);
+    }
+
+    res.status(200).json(await describePayment(payment));
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { startPayment, esewaSuccess, esewaFailure, khaltiReturn, getPayment, cancelPayment };

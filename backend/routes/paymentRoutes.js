@@ -5,7 +5,9 @@ const {
   esewaFailure,
   khaltiReturn,
   getPayment,
+  cancelPayment,
 } = require("../controllers/paymentController");
+
 const { protect, authorize } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -20,5 +22,7 @@ router.get("/khalti/return", khaltiReturn);
 
 // Player checks one of their own payments (keep this last)
 router.get("/:paymentId", protect, authorize("player"), getPayment);
+// Player stops a payment they did not complete (e.g. pressed Back on the payment page)
+router.post("/:paymentId/cancel", protect, authorize("player"), cancelPayment);
 
 module.exports = router;
