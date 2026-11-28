@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { CheckCircle2, XCircle, Clock, Loader2, AlertTriangle, Receipt } from "lucide-react";
 import Modal from "../../components/Modal";
 import ReceiptCard from "../../components/ReceiptCard";
+import ChooseMethodModal from "../../components/ChooseMethodModal";
 import { useNotify } from "../../context/NotificationContext";
 import { getPayment, startPayment, cancelPayment } from "../../lib/bookingApi";
 import { clearPendingPayment } from "../../lib/pendingPayment";
@@ -51,10 +52,13 @@ export default function PaymentResult() {
   const paymentId = params.get("payment");
   const cameBack = params.get("from") === "back";
   const notify = useNotify();
+  const navigate = useNavigate();
 
   const [state, setState] = useState({ loading: true, data: null, error: "" });
   const [polls, setPolls] = useState(0);
   const [popup, setPopup] = useState(false);
+  const [cancelPopup, setCancelPopup] = useState(false);
+  const [chooser, setChooser] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const working = useRef(false);
@@ -85,7 +89,7 @@ export default function PaymentResult() {
     return () => clearTimeout(t);
   }, [state.data, view, polls, load]);
 
-  // Notifications and the confirmation popup, once per payment
+  // Notifications and the popups, once per payment
   useEffect(() => {
     if (!state.data) return;
     const { payment, booking } = state.data;
@@ -99,6 +103,7 @@ export default function PaymentResult() {
     } else if (view === "cancelled") {
       markShown(key);
       notify({ type: "error", title: "Payment cancelled", message: "No money was taken. Your booking is not confirmed." });
+      setCancelPopup(true);
     } else if (view === "failed") {
       markShown(key);
       notify({ type: "error", title: "Payment unsuccessful", message: "Your booking is not confirmed." });
@@ -135,12 +140,12 @@ export default function PaymentResult() {
     setBusy(false);
   };
 
-    const cancelIt = async () => {
-     if (working.current) return;
-     working.current = true;
-     setBusy(true);
-     setActionError("");
-     try {
+  const cancelIt = async () => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setActionError("");
+    try {
       const { data } = await cancelPayment(paymentId);
       setState({ loading: false, data, error: "" });
     } catch (e) {
@@ -211,7 +216,7 @@ export default function PaymentResult() {
         <StatusPair payment="Pending" booking="Not confirmed yet" tone="amber" />
         {cameBack && (
           <p className="rounded-xl bg-(--line) px-4 py-3 text-sm text-(--ink)">
-            You left the payment page without finishing. You can continue paying, or cancel this payment.
+            You left the payment page without finishing. You can try again, choose another method, or cancel this payment.
           </p>
         )}
         <p className="text-sm text-(--ink-soft)">{booking?.venue?.name} · {when}</p>
@@ -219,20 +224,23 @@ export default function PaymentResult() {
           <p className="text-sm text-(--ink-soft)">Your slot is held for <span className="font-semibold text-(--ink)">{mmss(holdLeft)}</span>.</p>
         )}
         {booking?.status === "pending_payment" && holdLeft === 0 && (
-          <p className="text-sm text-red-600">The reservation time has run out. If you already paid, press "Check again".</p>
+          <p className="text-sm text-red-600">The reservation time has run out. If you already paid, press "Check payment status".</p>
         )}
         {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" className="btn btn-primary" onClick={checkAgain} disabled={busy}>{busy ? "Checking…" : "Check again"}</button>
-          {canRetry && view === "pending" && (
-            <button type="button" className="btn btn-outline" disabled={busy} onClick={() => pay(payment.method)}>
-              Continue payment with {METHOD_LABEL[payment.method]}
+        {canRetry && view === "pending" ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => pay(payment.method)}>
+              {busy ? "Please wait…" : "Try again"}
             </button>
-          )}
-          {canRetry && view === "pending" && (
+            <button type="button" className="btn btn-outline" disabled={busy} onClick={() => { setActionError(""); setChooser(true); }}>
+              Choose another method
+            </button>
             <button type="button" className="btn btn-outline" disabled={busy} onClick={cancelIt}>Cancel payment</button>
-          )}
-        </div>
+          </div>
+        ) : null}
+        <button type="button" className="self-center text-sm font-medium text-(--ink-soft) underline disabled:opacity-60" onClick={checkAgain} disabled={busy}>
+          {busy ? "Checking…" : "Already paid? Check payment status"}
+        </button>
       </Shell>
     );
   } else {
@@ -261,6 +269,31 @@ export default function PaymentResult() {
   return (
     <>
       {screen}
+      {chooser && (
+        <ChooseMethodModal
+          currentMethod={payment.method}
+          busy={busy}
+          error={actionError}
+          onClose={() => setChooser(false)}
+          onPay={pay}
+        />
+      )}
+      {cancelPopup && (
+        <Modal
+          title="Payment cancelled"
+          subtitle="No money was taken and your booking is not confirmed."
+          onClose={() => setCancelPopup(false)}
+          footer={
+            <button type="button" className="btn btn-primary flex-1" onClick={() => navigate("/player/turfs")}>Go back</button>
+          }
+        >
+          <div className="flex flex-col items-center gap-2 py-2 text-center">
+            <XCircle size={40} className="text-red-600" />
+            {booking?.venue?.name && <p className="font-semibold text-(--ink)">{booking.venue.name}</p>}
+            {when && <p className="text-sm text-(--ink-soft)">{when}</p>}
+          </div>
+        </Modal>
+      )}
       {popup && (
         <Modal
           title="Booking confirmed"
