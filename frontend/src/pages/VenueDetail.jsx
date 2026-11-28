@@ -77,9 +77,6 @@ export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
               loading={slot.loading}
               onSlotTaken={() => setRefreshKey((k) => k + 1)}
             />
-            <button className="btn btn-primary" disabled title="Booking from this page comes in the next step">
-              Book this turf (coming next)
-            </button>
           </section>
         </>
       )}

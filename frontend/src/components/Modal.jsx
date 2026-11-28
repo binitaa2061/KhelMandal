@@ -18,7 +18,7 @@ export default function Modal({ title, subtitle, onClose, locked = false, childr
   }, [locked, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4">
       <div
         ref={panel}
         tabIndex={-1}

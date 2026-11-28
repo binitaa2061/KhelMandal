@@ -43,7 +43,7 @@ export default function BookingPanel({ venue, date, freeRanges, bookedRanges = [
 
   const rate = venuePrice(venue);
   const minutes = Number(duration);
-  const ready = check.ok && minutes && rate !== null;
+  const ready = Boolean(check.ok && minutes > 0 && rate !== null);
   const total = ready ? priceFor(rate, minutes) : 0;
   const end = ready ? toTime(toMinutes(start) + minutes) : "";
 
