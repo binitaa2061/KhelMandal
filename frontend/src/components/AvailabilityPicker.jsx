@@ -83,7 +83,9 @@ export default function AvailabilityPicker({ venueId, refreshKey = 0, onData }) 
             ) : (
               <div className="flex flex-wrap gap-2">
                 {booked.map((r, i) => (
-                  <span key={i} className="rounded-full bg-(--line) px-3 py-1 text-xs font-medium text-(--ink-soft)">{rangeText(r)}</span>
+                  <span key={i} className="rounded-full bg-(--line) px-3 py-1 text-xs font-medium text-(--ink-soft)">
+                    {rangeText(r)} · {r.status === "reserved" ? "Reserved" : "Booked"}
+                  </span>
                 ))}
               </div>
             )}

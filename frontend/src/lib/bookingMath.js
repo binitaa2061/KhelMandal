@@ -71,9 +71,14 @@ export function checkStart({
       return { ok: false, message: "Not enough time before closing. A booking needs at least 1 hour." };
     }
   }
-  const taken = bookedRanges.some((r) => toMinutes(rangeStart(r)) <= s && s < toMinutes(rangeEnd(r)));
+  const taken = bookedRanges.find((r) => toMinutes(rangeStart(r)) <= s && s < toMinutes(rangeEnd(r)));
   if (taken) {
-    return { ok: false, message: "This turf is already booked for the selected time. Please choose another time." };
+    return {
+      ok: false,
+      message: taken.status === "reserved"
+        ? "This slot is reserved. Check again if the slot becomes free."
+        : "This slot is already booked. Please choose another time.",
+    };
   }
   const free = freeRanges.find((r) => toMinutes(rangeStart(r)) <= s && s < toMinutes(rangeEnd(r)));
   if (!free) {
