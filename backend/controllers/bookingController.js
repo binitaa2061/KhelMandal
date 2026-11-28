@@ -308,7 +308,7 @@ const getVenueAvailability = async (req, res, next) => {
       date,
       ...blockingFilter(),
     })
-      .select("startTime endTime -_id")
+      .select("startTime endTime status -_id")
       .sort({ startTime: 1 });
 
     // Work out the free ranges between bookings
@@ -343,7 +343,12 @@ const getVenueAvailability = async (req, res, next) => {
         pricePerHour: venue.pricePerHour,
       },
       date,
-      bookedRanges: bookings,
+        bookedRanges: bookings.map((b) => ({
+        startTime: b.startTime,
+        endTime: b.endTime,
+        // booked = confirmed, reserved = held while someone pays
+        status: b.status === "confirmed" ? "booked" : "reserved",
+      })),
       freeRanges,
     });
   } catch (error) {
