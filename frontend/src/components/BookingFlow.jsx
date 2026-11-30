@@ -1,35 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { Wallet, Smartphone, Landmark, Banknote, Loader2, CalendarDays, Clock } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Wallet, Smartphone, Landmark, Banknote, Loader2, CalendarDays, Clock, CheckCircle2 } from "lucide-react";
 import Modal from "./Modal";
 import { Field, FormError } from "./AuthCard";
 import { useAuth } from "../context/AuthContext";
+import { useNotify } from "../context/NotificationContext";
 import { nameProblem } from "../lib/nameRules";
 import { phoneProblem } from "../lib/nepalPhone";
 import { createBooking, startPayment } from "../lib/bookingApi";
 import { goToGateway } from "../lib/gateway";
+import { rememberPendingPayment } from "../lib/pendingPayment";
 import { formatRs } from "../lib/format";
 import { to12h } from "../lib/venueFields";
 import { weekdayShort, dayOfMonth, monthShort } from "../lib/dates";
 import { durationLabel } from "../lib/bookingMath";
-import { rememberPendingPayment } from "../lib/pendingPayment";
 
-const HOLD_MINUTES = 10; // shown to the player; the backend enforces the real hold
 const REDIRECT_SLOW_MS = 8000; // after this, offer a way out if the payment page has not opened
+const HOLD_MINUTES = 10; // shown to the player; the backend enforces the real hold
 
-// Cash and bank are shown but cannot be chosen yet
+// Bank transfer is shown but cannot be chosen yet
 const METHODS = [
   { id: "esewa", label: "eSewa", note: "Pay online with your eSewa wallet", icon: Wallet, enabled: true },
   { id: "khalti", label: "Khalti", note: "Pay online with your Khalti wallet", icon: Smartphone, enabled: true },
   { id: "bank", label: "Bank transfer", note: "Coming soon", icon: Landmark, enabled: false },
-  { id: "cash", label: "Pay at turf", note: "Coming soon", icon: Banknote, enabled: false },
+  { id: "cash", label: "Pay at turf", note: "Booking is confirmed now. Pay when you arrive.", icon: Banknote, enabled: true },
 ];
 
 const METHOD_NAME = { esewa: "eSewa", khalti: "Khalti" };
 
-// booking = { venue, date, startTime, endTime, durationMinutes, ratePerHour, total }
-export default function BookingFlow({ booking, onClose, onSlotTaken }) {
+// booking = { venue, date, startTime, endTime, durationMinutes, total }
+// onBooked runs after a Pay at turf booking is confirmed and the player closes the popup
+export default function BookingFlow({ booking, onClose, onSlotTaken, onBooked }) {
   const { user } = useAuth();
-  const [step, setStep] = useState("details"); // details -> method
+  const notify = useNotify();
+  const navigate = useNavigate();
+  const [step, setStep] = useState("details"); // details -> method -> done (Pay at turf only)
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState("");
   const [touched, setTouched] = useState({ name: false, phone: false });
@@ -73,6 +78,7 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
     setRedirecting("");
     setSlow(false);
   };
+
   const nameError = nameProblem(name);
   const phoneError = phoneProblem(phone, touched.phone);
   const phoneBlocking = phoneProblem(phone, true);
@@ -104,6 +110,20 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
         id = data.booking._id;
         setBookingId(id);
       }
+
+      // Pay at turf: the booking is already confirmed, nothing to pay online
+      if (method === "cash") {
+        setStep("done");
+        working.current = false;
+        setBusy(false);
+        notify({
+          type: "success",
+          title: "Booking confirmed",
+          message: `${booking.venue.name} · ${weekdayShort(booking.date)}, ${dayOfMonth(booking.date)} ${monthShort(booking.date)}, ${to12h(booking.startTime)}. Pay at the turf.`,
+        });
+        return;
+      }
+
       const { data: pay } = await startPayment(id, method);
       redirectData.current = pay.redirect;
       setRedirecting(method);
@@ -138,7 +158,7 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
     </div>
   );
 
-    // ----- Waiting for the redirect -----
+  // ----- Waiting for the redirect -----
   if (redirecting) {
     return (
       <Modal title={`Taking you to ${METHOD_NAME[redirecting]}`} locked>
@@ -209,11 +229,39 @@ export default function BookingFlow({ booking, onClose, onSlotTaken }) {
     );
   }
 
+  // ----- Pay at turf: booking confirmed -----
+  if (step === "done") {
+    const finish = () => { onBooked?.(); onClose(); };
+    return (
+      <Modal
+        title="Booking confirmed"
+        subtitle={`Pay ${formatRs(booking.total)} at the turf when you arrive.`}
+        onClose={finish}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline flex-1" onClick={() => { onBooked?.(); navigate("/player/bookings"); }}>
+              View my bookings
+            </button>
+            <button type="button" className="btn btn-primary flex-1" onClick={finish}>Done</button>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-2 py-1 text-center">
+          <CheckCircle2 size={40} className="text-emerald-600" />
+          <p className="text-sm text-(--ink-soft)">Your slot is yours. No online payment is needed.</p>
+        </div>
+        {summary}
+      </Modal>
+    );
+  }
+
   // ----- Popup 2: payment method -----
   return (
     <Modal
       title="Choose payment method"
-      subtitle={`Your slot is held for ${HOLD_MINUTES} minutes while you pay.`}
+      subtitle={method === "cash"
+        ? "Your booking is confirmed straight away. You pay at the turf when you arrive."
+        : `Your slot is held for ${HOLD_MINUTES} minutes while you pay.`}
       onClose={onClose}
       locked={locked}
       footer={

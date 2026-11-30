@@ -11,6 +11,7 @@ import { printReceipt, METHOD_LABEL, PAYMENT_STATUS_LABEL } from "../../lib/rece
 import { formatRs } from "../../lib/format";
 import { to12h } from "../../lib/venueFields";
 import { weekdayShort, dayOfMonth, monthShort } from "../../lib/dates";
+import Topbar from "../../components/Topbar";
 
 const TABS = [
   { id: "", label: "All" },
@@ -104,11 +105,10 @@ export default function MyBookings() {
   const bookings = data?.bookings ?? [];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-12">
-      <header>
-        <h1 className="text-2xl font-semibold text-(--ink)">My bookings</h1>
-        <p className="text-sm text-(--ink-soft)">Your bookings and their payments. A booking is confirmed only after its payment is verified.</p>
-      </header>
+    <>
+      <Topbar title="My Bookings" />
+
+      <div className="mx-auto max-w-3xl space-y-5 pb-12">
 
       <div role="tablist" aria-label="Filter bookings" className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map((t) => (
@@ -167,7 +167,8 @@ export default function MyBookings() {
           onPay={pay}
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -180,11 +181,13 @@ function BookingCard({ booking: b, onPay }) {
   const cancelled = ["cancelled", "expired"].includes(b.status) || holdOver;
   const badge = holdOver ? BOOKING_BADGE.cancelled : BOOKING_BADGE[b.status] ?? { label: b.status, tone: "gray" };
   const p = b.payment;
-  const reason = b.cancelReason || (holdOver ? "Payment was not completed within 10 minutes." : "");
+  const reason = b.cancelReason || (holdOver ? "Payment was not completed." : "");
   // A payment that was started but never finished on a cancelled booking is simply "not paid"
   const unpaid = !p || (cancelled && p.status === "initiated");
-  const paymentLabel = unpaid ? "Not paid" : PAYMENT_STATUS_LABEL[p.status] ?? p.status;
-  const paymentTone = unpaid ? "gray" : PAYMENT_TONE[p.status] ?? "gray";
+   // Pay at turf: confirmed right away, the money is handed over at the venue
+  const payAtTurf = b.paymentMethod === "cash" && !p && b.status === "confirmed";
+  const paymentLabel = payAtTurf ? "Pay at turf" : unpaid ? "Not paid" : PAYMENT_STATUS_LABEL[p.status] ?? p.status;
+  const paymentTone = payAtTurf ? "amber" : unpaid ? "gray" : PAYMENT_TONE[p.status] ?? "gray";
 
   // The same shape the receipt code uses elsewhere
   const receiptData = p && {
@@ -224,6 +227,12 @@ function BookingCard({ booking: b, onPay }) {
       {p?.status === "succeeded" && p.refundRequired && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
           Your payment was received, but this time was taken before it finished. Your money will be refunded.
+        </p>
+      )}
+
+      {payAtTurf && (
+        <p className="text-sm text-(--ink-soft)">
+          Pay <span className="font-semibold text-(--ink)">{formatRs(b.price)}</span> at the turf when you arrive.
         </p>
       )}
 

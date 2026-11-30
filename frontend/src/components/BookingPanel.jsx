@@ -117,6 +117,7 @@ export default function BookingPanel({ venue, date, freeRanges, bookedRanges = [
           }}
           onClose={() => setOpen(false)}
           onSlotTaken={onSlotTaken}
+          onBooked={() => { setStart(""); setDuration(""); onSlotTaken?.(); }}
         />
       )}
     </div>
