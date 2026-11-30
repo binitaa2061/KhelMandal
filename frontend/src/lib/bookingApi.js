@@ -23,3 +23,8 @@ export const fetchMyBookings = ({ status = "", page = 1, limit = 8 } = {}) => {
   if (status) q.set("status", status);
   return authRequest(`/bookings/mine?${q}`, { method: "GET", token: getToken() });
 };
+
+
+// The player's next confirmed bookings and reserved ones still waiting for payment (for the dashboard).
+export const fetchUpcomingBookings = () =>
+  authRequest("/bookings/upcoming", { method: "GET", token: getToken() });
