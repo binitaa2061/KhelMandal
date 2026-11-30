@@ -6,7 +6,7 @@ const HOLD_MINUTES = 10;
 const PAYMENT_METHODS = ["esewa", "khalti", "bank", "cash"];
 
 // Methods a player can use right now. Add "cash" / "bank" here when they are ready.
-const ENABLED_METHODS = ["esewa", "khalti"];
+const ENABLED_METHODS = ["esewa", "khalti", "cash"];
 
 // Methods that must be paid and verified online before the booking is confirmed
 const ONLINE_METHODS = ["esewa", "khalti"];

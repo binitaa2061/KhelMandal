@@ -222,11 +222,14 @@ const createBooking = async (req, res, next) => {
             contactName: contactName.value,
             contactPhone: contactPhone.value,
             paymentMethod,
-            // Online payments: not confirmed until the backend verifies the payment
+            // Online payments: not confirmed until the backend verifies the payment.
+            // Pay at turf: confirmed now, with no hold
             status: ONLINE_METHODS.includes(paymentMethod)
               ? "pending_payment"
               : "confirmed",
-            holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
+            holdExpiresAt: ONLINE_METHODS.includes(paymentMethod)
+              ? new Date(Date.now() + HOLD_MINUTES * 60 * 1000)
+              : undefined,
           },
         ],
         { session }
@@ -235,7 +238,9 @@ const createBooking = async (req, res, next) => {
     });
 
     res.status(201).json({
-      message: `Slot reserved for ${HOLD_MINUTES} minutes. Complete the payment to confirm your booking.`,
+      message: ONLINE_METHODS.includes(paymentMethod)
+        ? `Slot reserved for ${HOLD_MINUTES} minutes. Complete the payment to confirm your booking.`
+        : "Booking confirmed. Pay at the turf when you arrive.",
       booking,
       breakdown,
       holdMinutes: HOLD_MINUTES,
