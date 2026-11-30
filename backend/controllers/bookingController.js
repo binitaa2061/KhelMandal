@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Venue = require("../models/Venue");
+const Payment = require("../models/Payment");
 const { CANCELLATION_REASONS } = require("../constants/cancellationReasons");
 
 const APP_TIMEZONE = "Asia/Kathmandu";
@@ -362,7 +363,7 @@ const HISTORY_STATUSES = ["confirmed", "cancelled", "pending_payment", "expired"
 
 // Shared by the player, owner and admin lists.
 // Applies optional filters (status, date), pagination and sorting.
-const findBookingPage = async ({ baseFilter, query, populate }) => {
+const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled = false }) => {
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || 10, 1), 50);
   const filter = { ...baseFilter };
@@ -375,7 +376,12 @@ const findBookingPage = async ({ baseFilter, query, populate }) => {
       return { error: `Status must be one of: ${HISTORY_STATUSES.join(", ")}` };
     }
     filter.status = query.status;
+    // For players, a booking that ran out of time counts as cancelled
+    if (expiredAsCancelled && query.status === "cancelled") {
+      filter.status = { $in: ["cancelled", "expired"] };
+    }
   }
+  
 
   if (query.date !== undefined) {
     if (typeof query.date !== "string" || !isValidDate(query.date)) {
@@ -398,6 +404,58 @@ const findBookingPage = async ({ baseFilter, query, populate }) => {
   };
 };
 
+// Why a booking was cancelled, in words the player understands
+// Why a booking was cancelled, in words the player understands
+const cancelReasonFor = (booking, payment) => {
+  if (booking.cancellation && (booking.cancellation.note || booking.cancellation.reason)) {
+    // Cancelled by the player later on: show what they gave as the reason
+    return booking.cancellation.note || String(booking.cancellation.reason).replace(/_/g, " ");
+  }
+  // A cancelled payment is the real reason, even if the booking timed out afterwards
+  if (payment && payment.status === "cancelled") return "The payment was cancelled.";
+  if (booking.status === "expired") return "Payment session expired.";
+  return "The booking was cancelled.";
+};
+
+// Adds the payment details to each booking of the player's history.
+// Shows the paid attempt if there is one, otherwise the most recent attempt.
+const withPayments = async (bookings) => {
+  const payments = await Payment.find({ booking: { $in: bookings.map((b) => b._id) } }).sort({
+    createdAt: -1,
+  });
+  const chosen = new Map();
+  for (const p of payments) {
+    const key = String(p.booking);
+    const current = chosen.get(key);
+    if (!current || (p.status === "succeeded" && current.status !== "succeeded")) {
+      chosen.set(key, p);
+    }
+  }
+  const now = new Date();
+  return bookings.map((b) => {
+    const p = chosen.get(String(b._id));
+    return {
+      ...b.toObject(),
+      payment: p
+        ? {
+            id: p._id,
+            method: p.method,
+            status: p.status,
+            amount: p.amount,
+            transactionUuid: p.transactionUuid,
+            gatewayTransactionId: p.gatewayTransactionId,
+            paidAt: p.paidAt,
+            refundRequired: p.refundRequired,
+          }
+        : null,
+              // Only for cancelled bookings: the reason to show
+      cancelReason: ["cancelled", "expired"].includes(b.status) ? cancelReasonFor(b, p) : null,
+      // The player can still pay while the reserved time has not run out
+      canPay: b.status === "pending_payment" && Boolean(b.holdExpiresAt) && b.holdExpiresAt > now,
+    };
+  });
+};
+
 // GET /api/bookings/mine?status=&date=&page=&limit=  (player: own history)
 const getMyBookings = async (req, res, next) => {
   try {
@@ -406,10 +464,13 @@ const getMyBookings = async (req, res, next) => {
       baseFilter: { player: req.user._id },
       query: req.query,
       populate: [{ path: "venue", select: "name address" }],
-      
+      expiredAsCancelled: true,
     });
     if (result.error) return res.status(400).json({ message: result.error });
-    res.status(200).json(result.data);
+    res.status(200).json({
+      ...result.data,
+      bookings: await withPayments(result.data.bookings),
+    });
   } catch (error) {
     next(error);
   }
