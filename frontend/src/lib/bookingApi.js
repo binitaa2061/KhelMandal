@@ -16,3 +16,10 @@ export const getPayment = (paymentId) =>
 // Stops a payment the player did not complete (the backend checks with the gateway first).
 export const cancelPayment = (paymentId) =>
   authRequest(`/payments/${paymentId}/cancel`, { body: {}, token: getToken() });
+
+// The player's own bookings with their payment details. status: "" (all), confirmed, pending_payment, cancelled, expired
+export const fetchMyBookings = ({ status = "", page = 1, limit = 8 } = {}) => {
+  const q = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) q.set("status", status);
+  return authRequest(`/bookings/mine?${q}`, { method: "GET", token: getToken() });
+};

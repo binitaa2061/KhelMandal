@@ -11,13 +11,17 @@ const METHODS = [
 ];
 
 // Lets the player pick a different way to pay for a booking that is still reserved
-export default function ChooseMethodModal({ currentMethod, busy, error, onClose, onPay }) {
+export default function ChooseMethodModal({
+  title = "Choose another method",
+  subtitle = "Pick how you would like to pay for this booking.",
+  currentMethod, busy, error, onClose, onPay,
+})  {
   const [method, setMethod] = useState("");
 
   return (
     <Modal
-      title="Choose another method"
-      subtitle="Pick how you would like to pay for this booking."
+      title={title}
+      subtitle={subtitle}
       onClose={onClose}
       locked={busy}
       footer={

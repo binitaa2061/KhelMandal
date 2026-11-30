@@ -21,6 +21,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import GoogleSetup from "./pages/GoogleSetup";
 import { NotificationProvider } from "./context/NotificationContext";
 import PaymentResult from "./pages/player/PaymentResult";
+import MyBookings from "./pages/player/MyBookings";
 
 function App() {
   return (
@@ -58,7 +59,7 @@ function App() {
           <Route path="turfs/:id" element={<VenueDetail backTo="/player/turfs" />} />
           <Route
             path="bookings"
-            element={<DashboardPlaceholder icon={CalendarDays} title="My Bookings" text="Your bookings will appear here." />}
+            element={<MyBookings />}
           />
           <Route path="history" element={<BookingHistory />} />
           <Route path="payment/result" element={<PaymentResult />} />
