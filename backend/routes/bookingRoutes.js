@@ -2,6 +2,7 @@ const express = require("express");
 const {
   createBooking,
   getMyBookings,
+  getUpcomingBookings,
   getOwnerBookings,
   cancelBooking,
   getCancellationReasons,
@@ -18,6 +19,7 @@ router.get(
 );
 router.post("/", protect, authorize("player"), createBooking);
 router.get("/mine", protect, authorize("player"), getMyBookings);
+router.get("/upcoming", protect, authorize("player"), getUpcomingBookings);
 router.get("/my-venues", protect, authorize("owner"), getOwnerBookings);
 router.patch(
   "/:id/cancel",

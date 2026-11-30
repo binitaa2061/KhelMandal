@@ -481,6 +481,33 @@ const getMyBookings = async (req, res, next) => {
   }
 };
 
+// GET /api/bookings/upcoming  (player: next confirmed bookings and reserved ones waiting for payment)
+const getUpcomingBookings = async (req, res, next) => {
+  try {
+    await expireStaleHolds();
+    const now = getNow();
+    const bookings = await Booking.find({
+      player: req.user._id,
+      $or: [
+        // Confirmed and not finished yet
+        {
+          status: "confirmed",
+          $or: [{ date: { $gt: now.date } }, { date: now.date, endTime: { $gt: now.time } }],
+        },
+        // Reserved, and the player can still pay
+        { status: "pending_payment", holdExpiresAt: { $gt: new Date() } },
+      ],
+    })
+      .populate("venue", "name address")
+      .sort({ date: 1, startTime: 1, _id: 1 })
+      .limit(5);
+
+    res.status(200).json({ bookings: await withPayments(bookings) });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // GET /api/bookings/my-venues?venueId=&status=&date=  (owner: bookings at own venues)
 const getOwnerBookings = async (req, res, next) => {
   try {
@@ -655,6 +682,7 @@ const cancelBooking = async (req, res, next) => {
 module.exports = {
   createBooking,
   getMyBookings,
+  getUpcomingBookings,
   getOwnerBookings,
   getAllBookings,
   cancelBooking,
