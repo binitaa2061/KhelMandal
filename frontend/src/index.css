@@ -220,3 +220,10 @@
   .field:focus { border-color: var(--color-brand-600); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 }
+
+/* Phones and tablets: leave room at the bottom for the player's tab bar */
+@media (max-width: 1023px) {
+  body.has-bottom-nav {
+    padding-bottom: 6.5rem;
+  }
+}

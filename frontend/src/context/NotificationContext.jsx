@@ -1,32 +1,76 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, XCircle, Info, X } from "lucide-react";
-
+import { useOptionalAuth } from "./AuthContext";
 
 const NotificationContext = createContext(null);
 const AUTO_CLOSE_MS = 8000;
 const MAX_VISIBLE = 4;
+const MAX_HISTORY = 30; // the bell keeps the latest notifications only
 
 const STYLES = {
   success: { icon: CheckCircle2, color: "text-emerald-600" },
   error: { icon: XCircle, color: "text-red-600" },
   info: { icon: Info, color: "text-(--ink-soft)" },
 };
+export const NOTIFICATION_STYLES = STYLES;
 
-// App notifications (small cards in the corner). Use: const notify = useNotify();
-// notify({ type: "success" | "error" | "info", title, message })
+// The bell's list is saved in this browser, separately for each player
+const storageKey = (userId) => `km_notifications_${userId}`;
+const loadHistory = (userId) => {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(storageKey(userId)) || "[]");
+    return Array.isArray(list) ? list.slice(0, MAX_HISTORY) : [];
+  } catch {
+    return [];
+  }
+};
+const saveHistory = (userId, list) => {
+  try { window.localStorage.setItem(storageKey(userId), JSON.stringify(list)); } catch { /* ignore */ }
+};
+
+// App notifications: small cards in the corner, and a saved list for the bell.
+// Use: const notify = useNotify();   notify({ type: "success" | "error" | "info", title, message })
 export function NotificationProvider({ children }) {
-  const [items, setItems] = useState([]);
+  const auth = useOptionalAuth();
+  const userId = auth?.user?.id ?? auth?.user?._id ?? null;
+
+  const [items, setItems] = useState([]); // cards on screen
+  const [history, setHistory] = useState([]); // the bell's list, newest first
   const nextId = useRef(1);
+  const loadedFor = useRef(null); // whose list is in `history` right now
+
+  // Load the list of whoever is logged in (an empty list when nobody is)
+  useEffect(() => {
+    loadedFor.current = userId;
+    setHistory(userId ? loadHistory(userId) : []);
+  }, [userId]);
+
+  // Save changes (only after the right person's list has been loaded)
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) saveHistory(userId, history);
+  }, [userId, history]);
 
   const dismiss = useCallback((id) => setItems((list) => list.filter((n) => n.id !== id)), []);
 
   const notify = useCallback(({ type = "info", title, message = "" }) => {
     const id = nextId.current++;
     setItems((list) => [...list, { id, type, title, message }].slice(-MAX_VISIBLE));
+    const entry = { id: `${Date.now()}-${id}`, type, title, message, at: Date.now(), read: false };
+    setHistory((list) => [entry, ...list].slice(0, MAX_HISTORY));
     return id;
   }, []);
 
-  const value = useMemo(() => ({ notify, dismiss }), [notify, dismiss]);
+  const markAllRead = useCallback(
+    () => setHistory((list) => (list.some((n) => !n.read) ? list.map((n) => ({ ...n, read: true })) : list)),
+    []
+  );
+  const clearAll = useCallback(() => setHistory([]), []);
+
+  const unreadCount = history.filter((n) => !n.read).length;
+  const value = useMemo(
+    () => ({ notify, dismiss, history, unreadCount, markAllRead, clearAll }),
+    [notify, dismiss, history, unreadCount, markAllRead, clearAll]
+  );
 
   return (
     <NotificationContext.Provider value={value}>
@@ -67,4 +111,12 @@ export function useNotify() {
   const ctx = useContext(NotificationContext);
   if (!ctx) throw new Error("useNotify must be used inside <NotificationProvider>");
   return ctx.notify;
+}
+
+// For the bell: the saved list and its actions
+export function useNotificationCenter() {
+  const ctx = useContext(NotificationContext);
+  if (!ctx) throw new Error("useNotificationCenter must be used inside <NotificationProvider>");
+  const { history, unreadCount, markAllRead, clearAll } = ctx;
+  return { history, unreadCount, markAllRead, clearAll };
 }

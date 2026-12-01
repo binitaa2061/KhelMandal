@@ -4,9 +4,8 @@ import {
   ArrowRight,
   CalendarDays,
   CircleHelp,
+  Heart,
   MapPin,
-  Search,
-  User,
   Zap,
 } from "lucide-react";
 import Photo from "../../components/Photo";
@@ -24,9 +23,8 @@ import { to12h, venueAddress, samplePhotoName } from "../../lib/venueFields";
 import { weekdayShort, dayOfMonth, monthShort } from "../../lib/dates";
 
 const quickActions = [
-  { to: "/player/turfs", label: "Find Turfs", icon: Search },
   { to: "/player/bookings", label: "My Bookings", icon: CalendarDays },
-  { to: "/player/profile", label: "Profile", icon: User },
+  { to: "/player/favourites", label: "Favourite Turfs", icon: Heart },
   { to: "/player/settings", label: "Help", icon: CircleHelp },
 ];
 
@@ -135,6 +133,34 @@ function PlayerDashboard() {
           </div>
         </section>
 
+        {/* Quick actions */}
+        <section className="card p-5">
+          <h2 className="flex items-center gap-2 text-lg">
+            <Zap
+              size={18}
+              aria-hidden="true"
+              className="text-brand-600 dark:text-brand-300"
+            />
+            Quick Actions
+          </h2>
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            {quickActions.map(({ to, label, icon: Icon }) => (
+              <Link
+                key={label}
+                to={to}
+                className="flex flex-col items-center gap-2 rounded-xl border border-line p-3 text-center text-xs font-medium transition hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900"
+              >
+                <Icon
+                  size={22}
+                  aria-hidden="true"
+                  className="text-brand-600 dark:text-brand-300"
+                />
+                {label}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {/* Upcoming bookings: confirmed ones and reserved ones waiting for payment */}
         <section>
           <div className="flex items-center justify-between">
@@ -182,34 +208,6 @@ function PlayerDashboard() {
               ))}
             </div>
           )}
-        </section>
-
-        {/* Quick actions */}
-        <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-lg">
-            <Zap
-              size={18}
-              aria-hidden="true"
-              className="text-brand-600 dark:text-brand-300"
-            />
-            Quick Actions
-          </h2>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {quickActions.map(({ to, label, icon: Icon }) => (
-              <Link
-                key={label}
-                to={to}
-                className="flex flex-col items-center gap-2 rounded-xl border border-line p-3 text-center text-xs font-medium transition hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900"
-              >
-                <Icon
-                  size={22}
-                  aria-hidden="true"
-                  className="text-brand-600 dark:text-brand-300"
-                />
-                {label}
-              </Link>
-            ))}
-          </div>
         </section>
       </div>
 

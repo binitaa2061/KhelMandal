@@ -1,25 +1,27 @@
-import { useNavigate, useOutletContext } from "react-router";
-import { ArrowLeft, ChevronDown, Menu } from "lucide-react";
+import { Link, useNavigate, useOutletContext } from "react-router";
+import { ArrowLeft, Menu, User } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
-import { photo } from "../lib/photos";
+import NotificationBell from "./NotificationBell";
 
 // Use greeting + subtitle on dashboards, or title for inner pages (adds a back arrow)
 function Topbar({ greeting, subtitle, title }) {
   const { role, openSidebar } = useOutletContext();
   const navigate = useNavigate();
-  const avatar = photo(`avatar-${role}`);
 
   return (
     <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-4 bg-page/90 px-4 py-5 backdrop-blur sm:-mx-8 sm:px-8">
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={openSidebar}
-          aria-label="Open menu"
-          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface lg:hidden"
-        >
-          <Menu size={20} aria-hidden="true" />
-        </button>
+        {/* Players get the bottom bar on phones, other roles still use the menu button */}
+        {role !== "player" && (
+          <button
+            type="button"
+            onClick={openSidebar}
+            aria-label="Open menu"
+            className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface lg:hidden"
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        )}
 
         {title && (
           <button
@@ -42,20 +44,14 @@ function Topbar({ greeting, subtitle, title }) {
 
       <div className="flex items-center gap-3">
         <ThemeToggle />
-        <button
-          type="button"
-          aria-label="Account menu"
-          className="flex items-center gap-1"
+        {role === "player" && <NotificationBell />}
+        <Link
+          to={`/${role}/profile`}
+          aria-label="My profile"
+          className="grid h-10 w-10 place-items-center rounded-full bg-brand-600 text-white transition hover:bg-brand-500"
         >
-          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-brand-600 font-semibold text-white">
-            {avatar ? (
-              <img src={avatar} alt="" className="h-full w-full object-cover" />
-            ) : (
-              role.charAt(0).toUpperCase()
-            )}
-          </span>
-          <ChevronDown size={16} aria-hidden="true" className="text-ink-soft" />
-        </button>
+          <User size={20} aria-hidden="true" />
+        </Link>
       </div>
     </header>
   );

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import { CalendarDays, Compass, Settings, Store, User } from "lucide-react";
+import { CalendarDays, Compass, Settings, Store, User, Heart } from "lucide-react";
 import Layout from "./components/Layout";
 import DashboardLayout from "./components/DashboardLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -22,6 +22,7 @@ import GoogleSetup from "./pages/GoogleSetup";
 import { NotificationProvider } from "./context/NotificationContext";
 import PaymentResult from "./pages/player/PaymentResult";
 import MyBookings from "./pages/player/MyBookings";
+import PlayerProfile from "./pages/player/PlayerProfile";
 
 function App() {
   return (
@@ -63,9 +64,10 @@ function App() {
           />
           <Route path="history" element={<BookingHistory />} />
           <Route path="payment/result" element={<PaymentResult />} />
+          <Route path="profile" element={<PlayerProfile />} />
           <Route
-            path="profile"
-            element={<DashboardPlaceholder icon={User} title="Profile" text="Your profile will appear here." />}
+            path="favourites"
+            element={<DashboardPlaceholder icon={Heart} title="Favourite Turfs" text="Your favourite turfs will appear here." />}
           />
           <Route
             path="settings"

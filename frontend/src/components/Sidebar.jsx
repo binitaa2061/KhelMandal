@@ -14,6 +14,7 @@ import Logo from "./Logo";
 import { photo } from "../lib/photos";
 import { useKeyedArt } from "../lib/useKeyedArt";
 import { useAuth } from "../context/AuthContext";
+import BottomNav from "./BottomNav";
 
 const menus = {
   player: [
@@ -105,6 +106,8 @@ function Sidebar({ role, open, onClose }) {
 
         <SidebarArt />
       </aside>
+
+      <BottomNav role={role} />
     </>
   );
 }
