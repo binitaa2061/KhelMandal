@@ -25,7 +25,7 @@ import { weekdayShort, dayOfMonth, monthShort } from "../../lib/dates";
 const quickActions = [
   { to: "/player/bookings", label: "My Bookings", icon: CalendarDays },
   { to: "/player/favourites", label: "Favourite Turfs", icon: Heart },
-  { to: "/player/settings", label: "Help", icon: CircleHelp },
+  { to: "/player/help", label: "Help", icon: CircleHelp },
 ];
 
 // Seconds left until a time, updated every second

@@ -1,36 +1,36 @@
 import { NavLink, useNavigate } from "react-router";
 import {
   CalendarDays,
+  CircleHelp,
   History,
   LayoutDashboard,
   LogOut,
   Search,
   Settings,
   Store,
-  User,
   Wallet,
 } from "lucide-react";
 import Logo from "./Logo";
+import BottomNav from "./BottomNav";
 import { photo } from "../lib/photos";
 import { useKeyedArt } from "../lib/useKeyedArt";
 import { useAuth } from "../context/AuthContext";
-import BottomNav from "./BottomNav";
 
+// Profile and Logout are not in this list: they sit at the bottom of the sidebar
 const menus = {
   player: [
     { to: "/player/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/player/turfs", label: "Explore Turfs", icon: Search },
     { to: "/player/bookings", label: "My Bookings", icon: CalendarDays },
     { to: "/player/history", label: "History", icon: History },
-    { to: "/player/profile", label: "Profile", icon: User },
     { to: "/player/settings", label: "Settings", icon: Settings },
+    { to: "/player/help", label: "Help", icon: CircleHelp },
   ],
   owner: [
     { to: "/owner/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/owner/venues", label: "My Venues", icon: Store },
     { to: "/owner/bookings", label: "Bookings", icon: CalendarDays },
     { to: "/owner/earnings", label: "Earnings", icon: Wallet },
-    { to: "/owner/profile", label: "Profile", icon: User },
     { to: "/owner/settings", label: "Settings", icon: Settings },
   ],
 };
@@ -53,7 +53,7 @@ function SidebarArt() {
 
 function Sidebar({ role, open, onClose }) {
   const items = menus[role] || [];
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const handleLogout = () => {
     logout();
@@ -65,6 +65,11 @@ function Sidebar({ role, open, onClose }) {
       isActive
         ? "bg-brand-500 text-white"
         : "text-white/80 hover:bg-white/10 hover:text-white"
+    }`;
+
+  const profileClass = ({ isActive }) =>
+    `flex items-center gap-3 rounded-xl px-3 py-2 transition ${
+      isActive ? "bg-white/15" : "hover:bg-white/10"
     }`;
 
   return (
@@ -94,6 +99,24 @@ function Sidebar({ role, open, onClose }) {
               {label}
             </NavLink>
           ))}
+        </nav>
+
+        <SidebarArt />
+
+        {/* Bottom of the sidebar: who is logged in, and Logout */}
+        <div className="relative z-10 shrink-0 space-y-1 border-t border-white/10 bg-sidebar/90 px-3 py-3 backdrop-blur">
+          <NavLink to={`/${role}/profile`} onClick={onClose} className={profileClass} aria-label="My profile">
+            <span
+              aria-hidden="true"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-500 text-sm font-semibold text-white"
+            >
+              {(user?.name || "?").charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-white">{user?.name}</span>
+              <span className="block text-xs text-white/60">View profile</span>
+            </span>
+          </NavLink>
           <button
             type="button"
             className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-[15px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
@@ -102,9 +125,7 @@ function Sidebar({ role, open, onClose }) {
             <LogOut size={19} aria-hidden="true" />
             Logout
           </button>
-        </nav>
-
-        <SidebarArt />
+        </div>
       </aside>
 
       <BottomNav role={role} />

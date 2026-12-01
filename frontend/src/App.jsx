@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import { CalendarDays, Compass, Settings, Store, User, Heart } from "lucide-react";
+import { CalendarDays, Compass, Settings, Store, User, Heart, CircleHelp } from "lucide-react";
 import Layout from "./components/Layout";
 import DashboardLayout from "./components/DashboardLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -73,7 +73,12 @@ function App() {
             path="settings"
             element={<DashboardPlaceholder icon={Settings} title="Settings" text="Your settings will appear here." />}
           />
+          <Route
+            path="help"
+            element={<DashboardPlaceholder icon={CircleHelp} title="Help" text="Help and support will appear here." />}
+          />
         </Route>
+        
 
         {/* Owner area */}
         <Route

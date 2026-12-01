@@ -11,17 +11,15 @@ function Topbar({ greeting, subtitle, title }) {
   return (
     <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-4 bg-page/90 px-4 py-5 backdrop-blur sm:-mx-8 sm:px-8">
       <div className="flex items-center gap-3">
-        {/* Players get the bottom bar on phones, other roles still use the menu button */}
-        {role !== "player" && (
-          <button
-            type="button"
-            onClick={openSidebar}
-            aria-label="Open menu"
-            className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface lg:hidden"
-          >
-            <Menu size={20} aria-hidden="true" />
-          </button>
-        )}
+        {/* Phones and tablets: the sidebar opens from this 3-bar button */}
+        <button
+          type="button"
+          onClick={openSidebar}
+          aria-label="Open menu"
+          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface lg:hidden"
+        >
+          <Menu size={20} aria-hidden="true" />
+        </button>
 
         {title && (
           <button
@@ -45,10 +43,11 @@ function Topbar({ greeting, subtitle, title }) {
       <div className="flex items-center gap-3">
         <ThemeToggle />
         {role === "player" && <NotificationBell />}
+        {/* Desktop only: on phones the profile is in the sidebar and the bottom bar */}
         <Link
           to={`/${role}/profile`}
           aria-label="My profile"
-          className="grid h-10 w-10 place-items-center rounded-full bg-brand-600 text-white transition hover:bg-brand-500"
+          className="hidden h-10 w-10 place-items-center rounded-full bg-brand-600 text-white transition hover:bg-brand-500 lg:grid"
         >
           <User size={20} aria-hidden="true" />
         </Link>
