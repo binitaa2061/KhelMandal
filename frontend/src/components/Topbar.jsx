@@ -16,7 +16,7 @@ function Topbar({ greeting, subtitle, title }) {
           type="button"
           onClick={openSidebar}
           aria-label="Open menu"
-          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface lg:hidden"
+          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface"
         >
           <Menu size={20} aria-hidden="true" />
         </button>

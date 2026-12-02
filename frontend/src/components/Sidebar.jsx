@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { NavLink, useNavigate } from "react-router";
 import {
   CalendarDays,
@@ -59,6 +60,14 @@ function Sidebar({ role, open, onClose }) {
     logout();
     navigate("/login", { replace: true });
   };
+  
+  // The sidebar is hidden on every screen size until the 3-bar button opens it; Escape closes it
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 rounded-xl px-4 py-2.5 text-[15px] font-medium transition ${
@@ -74,17 +83,10 @@ function Sidebar({ role, open, onClose }) {
 
   return (
     <>
-      {open && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-
+    
       <aside
         aria-label="Sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-hidden bg-sidebar text-white transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-hidden bg-sidebar text-white shadow-xl transition-transform ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
