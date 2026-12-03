@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, MapPin, Clock, Banknote, ExternalLink } from "lucide-react";
 import AvailabilityPicker from "../components/AvailabilityPicker";
+import FavouriteButton from "../components/FavouriteButton";
 import BookingPanel from "../components/BookingPanel";
 import { photo } from "../lib/photos";
 import { formatRs } from "../lib/format";
@@ -44,7 +45,10 @@ export default function VenueDetail({ backTo, backLabel = "Back to turfs" }) {
           <div className="card overflow-hidden">
             <img src={photo(samplePhotoName(v._id))} alt={v.name} className="h-56 w-full object-cover sm:h-72" />
             <div className="space-y-3 p-5 sm:p-6">
-              <h1 className="text-2xl font-semibold text-(--ink)">{v.name}</h1>
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="text-2xl font-semibold text-(--ink)">{v.name}</h1>
+                <FavouriteButton venueId={v._id} venueName={v.name} variant="plain" />
+              </div>
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-(--ink-soft)">
                 <span className="flex items-center gap-1.5"><MapPin size={15} /> {venueAddress(v) || "Address not added"}</span>
                 <span className="flex items-center gap-1.5"><Clock size={15} /> {venueOpen(v) ? `${to12h(venueOpen(v))} – ${to12h(venueClose(v))}` : "Hours not set"}</span>

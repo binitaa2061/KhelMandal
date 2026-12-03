@@ -23,6 +23,7 @@ import { NotificationProvider } from "./context/NotificationContext";
 import PaymentResult from "./pages/player/PaymentResult";
 import MyBookings from "./pages/player/MyBookings";
 import PlayerProfile from "./pages/player/PlayerProfile";
+import Favourites from "./pages/player/Favourites";
 
 function App() {
   return (
@@ -65,10 +66,7 @@ function App() {
           <Route path="history" element={<BookingHistory />} />
           <Route path="payment/result" element={<PaymentResult />} />
           <Route path="profile" element={<PlayerProfile />} />
-          <Route
-            path="favourites"
-            element={<DashboardPlaceholder icon={Heart} title="Favourite Turfs" text="Your favourite turfs will appear here." />}
-          />
+          <Route path="favourites" element={<Favourites />} />
           <Route
             path="settings"
             element={<DashboardPlaceholder icon={Settings} title="Settings" text="Your settings will appear here." />}

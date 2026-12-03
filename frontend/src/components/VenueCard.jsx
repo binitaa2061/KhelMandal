@@ -1,12 +1,13 @@
 import { Link } from "react-router";
 import { MapPin, Clock, Navigation } from "lucide-react";
+import FavouriteButton from "./FavouriteButton";
 import { photo } from "../lib/photos";
 import { formatRs } from "../lib/format";
 import {
   venuePrice, venueOpen, venueClose, venueAddress, to12h, samplePhotoName,
 } from "../lib/venueFields";
 
-export default function VenueCard({ venue, to }) {
+export default function VenueCard({ venue, to, onUnfavourite }) {
   const price = venuePrice(venue);
   const open = venueOpen(venue);
   const close = venueClose(venue);
@@ -26,6 +27,7 @@ export default function VenueCard({ venue, to }) {
             <Navigation size={12} /> {venue.distanceKm} km away
           </span>
         )}
+        <FavouriteButton venueId={venue._id} venueName={venue.name} onRemoved={onUnfavourite} />
       </div>
       <div className="space-y-2 p-4">
         <h3 className="truncate text-base font-semibold text-(--ink)">{venue.name}</h3>
