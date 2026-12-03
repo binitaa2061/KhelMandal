@@ -9,6 +9,7 @@ const venueRoutes = require("./routes/venueRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const { apiLimiter } = require("./middleware/rateLimiters");
+const favouriteRoutes = require("./routes/favouriteRoutes");
 
 const app = express();
 app.use(cors({
@@ -45,18 +46,17 @@ app.get("/api/health", (req, res) => {
 
 // General rate limit for everything else under /api
 app.use("/api", apiLimiter);
-
 app.use("/api/auth", authRoutes);
 app.use("/api/venues", venueRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/favourites", favouriteRoutes);
 
 const paymentRoutes = require("./routes/paymentRoutes");
 app.use("/api/payments", paymentRoutes);
 
 // 404 handler for unknown routes
 app.use((req, res) => {
-app.use("/api/payments", paymentRoutes);
   res.status(404).json({
     message: `Route not found: ${req.method} ${req.originalUrl}`,
   });
