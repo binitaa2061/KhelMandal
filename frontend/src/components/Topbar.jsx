@@ -9,7 +9,7 @@ function Topbar({ greeting, subtitle, title }) {
   const navigate = useNavigate();
 
   return (
-    <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-4 bg-page/90 px-4 py-5 backdrop-blur sm:-mx-8 sm:px-8">
+    <header className="sticky top-0 z-20 -mx-4 mb-5 flex items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 shadow-sm sm:-mx-8 sm:px-8">
       <div className="flex items-center gap-3">
         {/* Phones and tablets: the sidebar opens from this 3-bar button */}
         <button
