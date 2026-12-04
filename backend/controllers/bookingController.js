@@ -75,6 +75,43 @@ const toTime = (minutes) =>
     minutes % 60
   ).padStart(2, "0")}`;
 
+// A player can cancel a confirmed booking until this many minutes before it starts
+const CANCEL_CUTOFF_MINUTES = 90;
+
+// Minutes from now until a booking starts / ends (negative once it has passed).
+// Kathmandu is always UTC+05:45, so the offset can be written into the date text.
+const minutesUntil = (date, time) =>
+  (Date.parse(`${date}T${time}:00+05:45`) - Date.now()) / 60000;
+
+// The tabs of "My Bookings" and "History". Each returns the filter for that tab.
+// (A cash booking counts as unpaid until the owner side can mark it paid.)
+const bookingView = (view) => {
+  const now = getNow();
+  const notStarted = {
+    status: "confirmed",
+    $or: [{ date: { $gt: now.date } }, { date: now.date, startTime: { $gt: now.time } }],
+  };
+  const ended = {
+    status: "confirmed",
+    $or: [{ date: { $lt: now.date } }, { date: now.date, endTime: { $lte: now.time } }],
+  };
+  const reserved = { status: "pending_payment", holdExpiresAt: { $gt: new Date() } };
+  const cashUnpaid = { status: "confirmed", paymentMethod: "cash" };
+  const cancelled = { status: { $in: ["cancelled", "expired"] } };
+  const noRefundsYet = { _id: { $in: [] } }; // refunds are built later
+
+  switch (view) {
+    case "active":    return { or: [notStarted, reserved, cashUnpaid], asc: true };   // My Bookings > All
+    case "upcoming":  return { or: [notStarted], asc: true };                          // Upcoming games
+    case "awaiting":  return { or: [reserved, cashUnpaid], asc: true };               // Awaiting Payment
+    case "history":   return { or: [ended, cancelled, noRefundsYet], asc: false };    // History > All
+    case "completed": return { or: [ended], asc: false };
+    case "cancelled": return { or: [cancelled], asc: false };
+    case "refunded":  return { or: [noRefundsYet], asc: false };
+    default:          return null;
+  }
+};
+
 // ---------- Creating bookings ----------
 
 const createBooking = async (req, res, next) => {
@@ -372,6 +409,15 @@ const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || 10, 1), 50);
   const filter = { ...baseFilter };
+  let sortOrder = { date: -1, startTime: -1, _id: -1 };
+
+  // Tabs (players): ?view=active|upcoming|awaiting|history|completed|cancelled|refunded
+  if (query.view !== undefined) {
+    const picked = typeof query.view === "string" ? bookingView(query.view) : null;
+    if (!picked) return { error: "Unknown view" };
+    filter.$or = picked.or;
+    if (picked.asc) sortOrder = { date: 1, startTime: 1, _id: 1 };
+  }
 
   if (query.status !== undefined) {
     if (
@@ -398,7 +444,7 @@ const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled
   const [bookings, total] = await Promise.all([
     Booking.find(filter)
       .populate(populate)
-      .sort({ date: -1, startTime: -1, _id: -1 })
+      .sort(sortOrder)
       .skip((page - 1) * limit)
       .limit(limit),
     Booking.countDocuments(filter),
@@ -439,6 +485,9 @@ const withPayments = async (bookings) => {
   const now = new Date();
   return bookings.map((b) => {
     const p = chosen.get(String(b._id));
+    const startsInMin = minutesUntil(b.date, b.startTime);
+    const endedMinAgo = -minutesUntil(b.date, b.endTime);
+    const isCash = b.status === "confirmed" && b.paymentMethod === "cash";
     return {
       ...b.toObject(),
       payment: p
@@ -453,10 +502,18 @@ const withPayments = async (bookings) => {
             refundRequired: p.refundRequired,
           }
         : null,
-              // Only for cancelled bookings: the reason to show
+      // Only for cancelled bookings: the reason to show
       cancelReason: ["cancelled", "expired"].includes(b.status) ? cancelReasonFor(b, p) : null,
       // The player can still pay while the reserved time has not run out
       canPay: b.status === "pending_payment" && Boolean(b.holdExpiresAt) && b.holdExpiresAt > now,
+      // Can the player still cancel? (confirmed, and at least 1.5 hours before the start)
+      canCancel: b.status === "confirmed" && startsInMin >= CANCEL_CUTOFF_MINUTES,
+      cancelCutoffMinutes: CANCEL_CUTOFF_MINUTES,
+      // Cash to pay at the turf: "overdue" once the game has ended (minutes since it ended)
+      cashDue: isCash,
+      overdueMinutes: isCash && endedMinAgo > 0 ? Math.floor(endedMinAgo) : 0,
+      // Game finished (used by the History tabs)
+      finished: b.status === "confirmed" && endedMinAgo > 0,
     };
   });
 };
@@ -648,6 +705,17 @@ const cancelBooking = async (req, res, next) => {
     ) {
       return res.status(400).json({
         message: "A booking that has already started cannot be cancelled",
+      });
+    }
+
+    // Players can only cancel up to 1.5 hours before the start
+    // (owners and admins can still cancel later, for example when a turf is closed)
+    if (
+      role === "player" &&
+      minutesUntil(booking.date, booking.startTime) < CANCEL_CUTOFF_MINUTES
+    ) {
+      return res.status(400).json({
+        message: "Bookings can only be cancelled up to 1 hour 30 minutes before the start time.",
       });
     }
 
