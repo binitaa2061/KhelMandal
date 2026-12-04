@@ -17,12 +17,21 @@ export const getPayment = (paymentId) =>
 export const cancelPayment = (paymentId) =>
   authRequest(`/payments/${paymentId}/cancel`, { body: {}, token: getToken() });
 
-// The player's own bookings with their payment details. status: "" (all), confirmed, pending_payment, cancelled, expired
-export const fetchMyBookings = ({ status = "", page = 1, limit = 8 } = {}) => {
+// The player's own bookings with their payment details.
+// view: active | upcoming | awaiting | history | completed | cancelled | refunded
+export const fetchMyBookings = ({ view = "", page = 1, limit = 8 } = {}) => {
   const q = new URLSearchParams({ page: String(page), limit: String(limit) });
-  if (status) q.set("status", status);
+  if (view) q.set("view", view);
   return authRequest(`/bookings/mine?${q}`, { method: "GET", token: getToken() });
 };
+
+// The reasons a player can pick when cancelling a booking.
+export const fetchCancellationReasons = () =>
+  authRequest("/bookings/cancellation-reasons", { method: "GET", token: getToken() });
+
+// Cancels a confirmed booking (allowed until 1 hour 30 minutes before the start).
+export const cancelMyBooking = (bookingId, { reason, note }) =>
+  authRequest(`/bookings/${bookingId}/cancel`, { method: "PATCH", body: { reason, note }, token: getToken() });
 
 
 // The player's next confirmed bookings and reserved ones still waiting for payment (for the dashboard).
