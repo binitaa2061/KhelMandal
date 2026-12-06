@@ -598,6 +598,54 @@ const getOwnerBookings = async (req, res, next) => {
   }
 };
 
+// GET /api/bookings/owner/summary  (owner: numbers and today's games for the dashboard home)
+const getOwnerSummary = async (req, res, next) => {
+  try {
+    await expireStaleHolds();
+    const venues = await Venue.find({ owner: req.user._id }).select("status");
+    const venueIds = venues.map((v) => v._id);
+
+    // e.g. { approved: 2, pending: 1 }
+    const venueStatus = {};
+    venues.forEach((v) => {
+      venueStatus[v.status] = (venueStatus[v.status] || 0) + 1;
+    });
+
+    const now = getNow();
+    const [todayBookings, upcomingCount] = await Promise.all([
+      Booking.find({ venue: { $in: venueIds }, status: "confirmed", date: now.date })
+        .populate("venue", "name")
+        .sort({ startTime: 1 })
+        .limit(30),
+      Booking.countDocuments({
+        venue: { $in: venueIds },
+        status: "confirmed",
+        $or: [{ date: { $gt: now.date } }, { date: now.date, startTime: { $gt: now.time } }],
+      }),
+    ]);
+
+    res.status(200).json({
+      venueCount: venues.length,
+      venueStatus,
+      todayCount: todayBookings.length,
+      upcomingCount,
+      today: todayBookings.map((b) => ({
+        _id: b._id,
+        venue: b.venue ? { _id: b.venue._id, name: b.venue.name } : null,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        contactName: b.contactName,
+        contactPhone: b.contactPhone,
+        paymentMethod: b.paymentMethod,
+        price: b.price,
+        phase: b.endTime <= now.time ? "finished" : b.startTime <= now.time ? "ongoing" : "upcoming",
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // GET /api/admin/bookings?venueId=&status=&date=  (admin: all bookings)
 const getAllBookings = async (req, res, next) => {
   try {
@@ -752,6 +800,7 @@ module.exports = {
   getMyBookings,
   getUpcomingBookings,
   getOwnerBookings,
+  getOwnerSummary,
   getAllBookings,
   cancelBooking,
   getCancellationReasons,

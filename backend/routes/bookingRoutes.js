@@ -4,6 +4,7 @@ const {
   getMyBookings,
   getUpcomingBookings,
   getOwnerBookings,
+  getOwnerSummary,
   cancelBooking,
   getCancellationReasons,
 } = require("../controllers/bookingController");
@@ -21,6 +22,7 @@ router.post("/", protect, authorize("player"), createBooking);
 router.get("/mine", protect, authorize("player"), getMyBookings);
 router.get("/upcoming", protect, authorize("player"), getUpcomingBookings);
 router.get("/my-venues", protect, authorize("owner"), getOwnerBookings);
+router.get("/owner/summary", protect, authorize("owner"), getOwnerSummary);
 router.patch(
   "/:id/cancel",
   protect,
