@@ -49,6 +49,9 @@ const bookingSchema = new mongoose.Schema(
       default: "confirmed",
     },
     holdExpiresAt: { type: Date },
+    // Pay at turf: set when the owner marks the cash as received
+    cashPaidAt: { type: Date },
+    cashPaidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     // Filled in only when a booking is cancelled
     cancellation: {
       cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

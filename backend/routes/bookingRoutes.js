@@ -4,6 +4,7 @@ const {
   getMyBookings,
   getUpcomingBookings,
   getOwnerBookings,
+  markCashPaid,
   getOwnerSummary,
   cancelBooking,
   getCancellationReasons,
@@ -22,6 +23,7 @@ router.post("/", protect, authorize("player"), createBooking);
 router.get("/mine", protect, authorize("player"), getMyBookings);
 router.get("/upcoming", protect, authorize("player"), getUpcomingBookings);
 router.get("/my-venues", protect, authorize("owner"), getOwnerBookings);
+router.patch("/:id/cash-paid", protect, authorize("owner"), markCashPaid);
 router.get("/owner/summary", protect, authorize("owner"), getOwnerSummary);
 router.patch(
   "/:id/cancel",

@@ -96,7 +96,7 @@ const bookingView = (view) => {
     $or: [{ date: { $lt: now.date } }, { date: now.date, endTime: { $lte: now.time } }],
   };
   const reserved = { status: "pending_payment", holdExpiresAt: { $gt: new Date() } };
-  const cashUnpaid = { status: "confirmed", paymentMethod: "cash" };
+  const cashUnpaid = { status: "confirmed", paymentMethod: "cash", cashPaidAt: null };
   const cancelled = { status: { $in: ["cancelled", "expired"] } };
   const noRefundsYet = { _id: { $in: [] } }; // refunds are built later
 
@@ -108,6 +108,32 @@ const bookingView = (view) => {
     case "completed": return { or: [ended], asc: false };
     case "cancelled": return { or: [cancelled], asc: false };
     case "refunded":  return { or: [noRefundsYet], asc: false };
+    default:          return null;
+  }
+};
+
+// The tabs of the owner's "Bookings" page (bookings at the owner's own turfs).
+const ownerBookingView = (view) => {
+  const now = getNow();
+  const notStarted = {
+    status: "confirmed",
+    $or: [{ date: { $gt: now.date } }, { date: now.date, startTime: { $gt: now.time } }],
+  };
+  const ended = {
+    status: "confirmed",
+    $or: [{ date: { $lt: now.date } }, { date: now.date, endTime: { $lte: now.time } }],
+  };
+  const todayOnly = { status: "confirmed", date: now.date };
+  const cashUnpaid = { status: "confirmed", paymentMethod: "cash", cashPaidAt: null };
+  const cancelled = { status: "cancelled" };
+
+  switch (view) {
+    case "upcoming":  return { or: [notStarted], asc: true };
+    case "today":     return { or: [todayOnly], asc: true };
+    case "awaiting":  return { or: [cashUnpaid], asc: true };   // cash not marked paid yet
+    case "completed": return { or: [ended], asc: false };
+    case "cancelled": return { or: [cancelled], asc: false };
+    case "all":       return { or: [{ status: "confirmed" }, cancelled], asc: false };
     default:          return null;
   }
 };
@@ -405,7 +431,7 @@ const HISTORY_STATUSES = ["confirmed", "cancelled", "pending_payment", "expired"
 
 // Shared by the player, owner and admin lists.
 // Applies optional filters (status, date), pagination and sorting.
-const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled = false }) => {
+const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled = false, views = bookingView }) => {
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || 10, 1), 50);
   const filter = { ...baseFilter };
@@ -413,7 +439,7 @@ const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled
 
   // Tabs (players): ?view=active|upcoming|awaiting|history|completed|cancelled|refunded
   if (query.view !== undefined) {
-    const picked = typeof query.view === "string" ? bookingView(query.view) : null;
+    const picked = typeof query.view === "string" ? views(query.view) : null;
     if (!picked) return { error: "Unknown view" };
     filter.$or = picked.or;
     if (picked.asc) sortOrder = { date: 1, startTime: 1, _id: 1 };
@@ -487,7 +513,7 @@ const withPayments = async (bookings) => {
     const p = chosen.get(String(b._id));
     const startsInMin = minutesUntil(b.date, b.startTime);
     const endedMinAgo = -minutesUntil(b.date, b.endTime);
-    const isCash = b.status === "confirmed" && b.paymentMethod === "cash";
+    const isCash = b.status === "confirmed" && b.paymentMethod === "cash" && !b.cashPaidAt;
     return {
       ...b.toObject(),
       payment: p
@@ -511,6 +537,8 @@ const withPayments = async (bookings) => {
       cancelCutoffMinutes: CANCEL_CUTOFF_MINUTES,
       // Cash to pay at the turf: "overdue" once the game has ended (minutes since it ended)
       cashDue: isCash,
+      cashPaid: b.paymentMethod === "cash" && Boolean(b.cashPaidAt),
+      cashPaidAt: b.cashPaidAt || null,
       overdueMinutes: isCash && endedMinAgo > 0 ? Math.floor(endedMinAgo) : 0,
       // Game finished (used by the History tabs)
       finished: b.status === "confirmed" && endedMinAgo > 0,
@@ -565,7 +593,26 @@ const getUpcomingBookings = async (req, res, next) => {
   }
 };
 
-// GET /api/bookings/my-venues?venueId=&status=&date=  (owner: bookings at own venues)
+// Adds the details the owner's Bookings page needs to each booking
+const decorateForOwner = (bookings) =>
+  bookings.map((b) => {
+    const startsInMin = minutesUntil(b.date, b.startTime);
+    const endedMinAgo = -minutesUntil(b.date, b.endTime);
+    const isCash = b.paymentMethod === "cash" && b.status === "confirmed";
+    return {
+      ...b.toObject(),
+      cancelReason: b.status === "cancelled" ? cancelReasonFor(b, null) : null,
+      finished: b.status === "confirmed" && endedMinAgo > 0,
+      // cash: waiting for the owner to mark it paid
+      cashDue: isCash && !b.cashPaidAt,
+      cashPaid: b.paymentMethod === "cash" && Boolean(b.cashPaidAt),
+      overdueMinutes: isCash && !b.cashPaidAt && endedMinAgo > 0 ? Math.floor(endedMinAgo) : 0,
+      // the owner can cancel until the game starts
+      canCancel: b.status === "confirmed" && startsInMin > 0,
+    };
+  });
+
+// GET /api/bookings/my-venues?venueId=&view=&status=&date=  (owner: bookings at own venues)
 const getOwnerBookings = async (req, res, next) => {
   try {
     const ownedIds = await Venue.find({ owner: req.user._id }).distinct("_id");
@@ -590,9 +637,45 @@ const getOwnerBookings = async (req, res, next) => {
         { path: "venue", select: "name address" },
         { path: "player", select: "name email" },
       ],
+      views: ownerBookingView,
     });
     if (result.error) return res.status(400).json({ message: result.error });
-    res.status(200).json(result.data);
+    res.status(200).json({ ...result.data, bookings: decorateForOwner(result.data.bookings) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// PATCH /api/bookings/:id/cash-paid  (owner: the player paid cash at the turf)
+const markCashPaid = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    const booking = await Booking.findById(req.params.id).populate("venue", "owner");
+    if (!booking || !booking.venue || !booking.venue.owner.equals(req.user._id)) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    if (booking.status !== "confirmed" || booking.paymentMethod !== "cash") {
+      return res.status(400).json({ message: "Only confirmed pay-at-turf bookings can be marked as paid" });
+    }
+    if (booking.cashPaidAt) {
+      return res.status(400).json({ message: "This booking is already marked as paid" });
+    }
+
+    // Only succeeds while it is still unpaid, so two taps cannot both win
+    const updated = await Booking.findOneAndUpdate(
+      { _id: booking._id, status: "confirmed", paymentMethod: "cash", cashPaidAt: null },
+      { $set: { cashPaidAt: new Date(), cashPaidBy: req.user._id } },
+      { new: true }
+    ).populate([
+      { path: "venue", select: "name address" },
+      { path: "player", select: "name email" },
+    ]);
+    if (!updated) {
+      return res.status(400).json({ message: "This booking is already marked as paid" });
+    }
+    res.status(200).json({ message: "Marked as paid", booking: decorateForOwner([updated])[0] });
   } catch (error) {
     next(error);
   }
@@ -637,6 +720,7 @@ const getOwnerSummary = async (req, res, next) => {
         contactName: b.contactName,
         contactPhone: b.contactPhone,
         paymentMethod: b.paymentMethod,
+        cashPaid: Boolean(b.cashPaidAt),
         price: b.price,
         phase: b.endTime <= now.time ? "finished" : b.startTime <= now.time ? "ongoing" : "upcoming",
       })),
@@ -800,6 +884,7 @@ module.exports = {
   getMyBookings,
   getUpcomingBookings,
   getOwnerBookings,
+  markCashPaid,
   getOwnerSummary,
   getAllBookings,
   cancelBooking,
