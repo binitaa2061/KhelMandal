@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Venue = require("../models/Venue");
 const Payment = require("../models/Payment");
+const Notification = require("../models/Notification");
 const { CANCELLATION_REASONS } = require("../constants/cancellationReasons");
 
 const APP_TIMEZONE = "Asia/Kathmandu";
@@ -481,15 +482,19 @@ const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled
   };
 };
 
+// The reason someone gave when cancelling, in readable words
+const describeReason = ({ reason, note }) => {
+  // "Other" shows only what the person wrote; the others show their label (plus the note, if any)
+  if (reason === "other" || !reason) return note || "Other reason.";
+  const found = Object.values(CANCELLATION_REASONS).flat().find((r) => r.code === reason);
+  const label = found ? found.label : String(reason).replace(/_/g, " ");
+  return note ? `${label}: ${note}` : label;
+};
+
 // Why a booking was cancelled, in words the player understands
 const cancelReasonFor = (booking, payment) => {
   if (booking.cancellation && (booking.cancellation.note || booking.cancellation.reason)) {
-    const { reason, note } = booking.cancellation;
-    // "Other" shows only what the person wrote; the others show their label (plus the note, if any)
-    if (reason === "other" || !reason) return note || "Other reason.";
-    const found = Object.values(CANCELLATION_REASONS).flat().find((r) => r.code === reason);
-    const label = found ? found.label : String(reason).replace(/_/g, " ");
-    return note ? `${label}: ${note}` : label;
+    return describeReason(booking.cancellation);
   }
   // A cancelled payment is the real reason, even if the booking timed out afterwards
   if (payment && payment.status === "cancelled") return "The payment was cancelled.";
@@ -807,7 +812,7 @@ const cancelBooking = async (req, res, next) => {
 
     const booking = await Booking.findById(req.params.id).populate(
       "venue",
-      "owner"
+      "owner name"
     );
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
@@ -874,6 +879,29 @@ const cancelBooking = async (req, res, next) => {
       return res
         .status(400)
         .json({ message: "This booking is already cancelled" });
+    }
+
+    // When the owner or an admin cancels, tell the player (a failure here must not undo the cancel)
+    if (role !== "player") {
+      try {
+        const dayText = new Intl.DateTimeFormat("en-US", {
+          timeZone: "UTC", weekday: "short", day: "numeric", month: "short",
+        }).format(new Date(`${cancelled.date}T00:00:00Z`));
+        const clock = (t) => {
+          const h = Number(t.slice(0, 2));
+          return `${h % 12 || 12}:${t.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`;
+        };
+        const venueName = booking.venue ? booking.venue.name : "the turf";
+        await Notification.create({
+          user: cancelled.player,
+          type: "booking_cancelled",
+          title: role === "owner" ? "Booking cancelled by the turf" : "Booking cancelled by KhelMandal",
+          message: `${role === "owner" ? `The owner of ${venueName}` : "KhelMandal"} cancelled your booking on ${dayText}, ${clock(cancelled.startTime)} – ${clock(cancelled.endTime)}. Reason: ${describeReason(cancellation)}`,
+          booking: cancelled._id,
+        });
+      } catch (notifyError) {
+        console.error("Could not save the cancellation notification:", notifyError.message);
+      }
     }
 
     res.status(200).json({ message: "Booking cancelled", booking: cancelled });

@@ -10,6 +10,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const { apiLimiter } = require("./middleware/rateLimiters");
 const favouriteRoutes = require("./routes/favouriteRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const app = express();
 app.use(cors({
@@ -51,6 +52,7 @@ app.use("/api/venues", venueRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/favourites", favouriteRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const paymentRoutes = require("./routes/paymentRoutes");
 app.use("/api/payments", paymentRoutes);
