@@ -482,11 +482,14 @@ const findBookingPage = async ({ baseFilter, query, populate, expiredAsCancelled
 };
 
 // Why a booking was cancelled, in words the player understands
-// Why a booking was cancelled, in words the player understands
 const cancelReasonFor = (booking, payment) => {
   if (booking.cancellation && (booking.cancellation.note || booking.cancellation.reason)) {
-    // Cancelled by the player later on: show what they gave as the reason
-    return booking.cancellation.note || String(booking.cancellation.reason).replace(/_/g, " ");
+    const { reason, note } = booking.cancellation;
+    // "Other" shows only what the person wrote; the others show their label (plus the note, if any)
+    if (reason === "other" || !reason) return note || "Other reason.";
+    const found = Object.values(CANCELLATION_REASONS).flat().find((r) => r.code === reason);
+    const label = found ? found.label : String(reason).replace(/_/g, " ");
+    return note ? `${label}: ${note}` : label;
   }
   // A cancelled payment is the real reason, even if the booking timed out afterwards
   if (payment && payment.status === "cancelled") return "The payment was cancelled.";
