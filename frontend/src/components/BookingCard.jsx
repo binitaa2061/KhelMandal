@@ -58,6 +58,7 @@ export default function BookingCard({ booking: b, onPay, onCancel }) {
   let paymentLabel = unpaid ? "Not paid" : PAYMENT_STATUS_LABEL[p.status] ?? p.status;
   let paymentTone = unpaid ? "gray" : PAYMENT_TONE[p.status] ?? "gray";
   if (b.cashDue) { paymentLabel = overdue ? "Overdue" : "To pay at turf"; paymentTone = overdue ? "red" : "amber"; }
+  if (b.cashPaid) { paymentLabel = "Paid at turf"; paymentTone = "green"; }
 
   const receiptData = p && {
     payment: { ...p, currency: "NPR" },
@@ -114,7 +115,10 @@ export default function BookingCard({ booking: b, onPay, onCancel }) {
 
       {cancelled && reason && (
         <p className="rounded-xl bg-(--line) px-4 py-3 text-sm text-(--ink)">
-          <span className="font-semibold">Reason:</span> {reason}
+          <span className="font-semibold">
+            {b.cancellation?.cancelledByRole === "owner" ? "Cancelled by the turf: " : "Reason: "}
+          </span>
+          {reason}
         </p>
       )}
 

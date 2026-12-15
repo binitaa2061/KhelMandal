@@ -127,7 +127,9 @@ function OwnerDashboard() {
                         <div className="flex flex-col items-end gap-1 text-right">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${phase.cls}`}>{phase.label}</span>
                           <span className="text-sm font-semibold">{formatRs(b.price)}</span>
-                          <span className="text-xs text-ink-soft">{b.paymentMethod === "cash" ? "Pay at turf" : "Paid online"}</span>
+                          <span className="text-xs text-ink-soft">
+                            {b.paymentMethod === "cash" ? (b.cashPaid ? "Paid at turf" : "Pay at turf") : "Paid online"}
+                          </span>
                         </div>
                       </li>
                     );

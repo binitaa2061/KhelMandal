@@ -16,6 +16,7 @@ import PlayerDashboard from "./pages/player/PlayerDashboard";
 import ExploreTurfs from "./pages/player/ExploreTurfs";
 import BookingHistory from "./pages/player/BookingHistory";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
+import OwnerBookings from "./pages/owner/OwnerBookings";
 import EarningAnalytics from "./pages/owner/EarningAnalytics";
 import ForgotPassword from "./pages/ForgotPassword";
 import GoogleSetup from "./pages/GoogleSetup";
@@ -93,10 +94,7 @@ function App() {
             path="venues"
             element={<DashboardPlaceholder icon={Store} title="My Venues" text="Your venues will appear here." />}
           />
-          <Route
-            path="bookings"
-            element={<DashboardPlaceholder icon={CalendarDays} title="Bookings" text="Bookings at your venues will appear here." />}
-          />
+          <Route path="bookings" element={<OwnerBookings />} />
           <Route path="earnings" element={<EarningAnalytics />} />
           <Route
             path="profile"
