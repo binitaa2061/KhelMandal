@@ -2,7 +2,6 @@
 
 **KhelMandal** is a full-stack futsal discovery and booking platform. Players find futsal venues and book time slots, venue owners manage their venues and bookings, and administrators review venues and monitor the platform.
 
-> **Status:** the backend (REST API) is complete and tested locally. The React frontend is the next phase.
 
 ---
 
